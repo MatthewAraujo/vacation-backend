@@ -109,6 +109,10 @@ function parse(data) {
 		if (!name || !municipality || !cat || rows.has(osmId)) continue;
 		if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon < 180)) continue;
 		const suburb = (tags["addr:suburb"] ?? "").trim();
+		// Etapa 8: a ligação com o Wikidata traz fotos do Commons e o resumo da Wikipédia.
+		const wikidata = /^Q[0-9]+$/.test(tags.wikidata ?? "")
+			? tags.wikidata
+			: null;
 		rows.set(osmId, {
 			osmId,
 			name: name.slice(0, 180),
@@ -119,6 +123,7 @@ function parse(data) {
 			lat,
 			lon,
 			category: cat,
+			wikidata,
 		});
 	}
 	return [...rows.values()];
@@ -141,11 +146,12 @@ async function importPlaces(client, rows, { force = false } = {}) {
 			`A importação trouxe ${rows.length} lugares contra ${active} atuais. Confira o arquivo ou use --force.`,
 		);
 	await client.query(`CREATE TEMP TABLE incoming(
- osm_id text PRIMARY KEY, name text, context text, lon float8, lat float8, category text
+ osm_id text PRIMARY KEY, name text, context text, lon float8, lat float8, category text,
+ wikidata text
 ) ON COMMIT DROP`);
 	await client.query(
 		`INSERT INTO incoming SELECT * FROM jsonb_to_recordset($1::jsonb)
- AS r(osm_id text,name text,context text,lon float8,lat float8,category text)`,
+ AS r(osm_id text,name text,context text,lon float8,lat float8,category text,wikidata text)`,
 		[
 			JSON.stringify(
 				rows.map((r) => ({
@@ -155,15 +161,17 @@ async function importPlaces(client, rows, { force = false } = {}) {
 					lon: r.lon,
 					lat: r.lat,
 					category: r.category,
+					wikidata: r.wikidata ?? null,
 				})),
 			),
 		],
 	);
 	const result = (
 		await client.query(`WITH upsert AS (
- INSERT INTO place AS l(id,name,context,point,visible,origin,osm_id)
- SELECT 'osm-'||replace(osm_id,'/','-'),name,context,ST_Point(lon,lat,4326),true,'osm',osm_id FROM incoming
+ INSERT INTO place AS l(id,name,context,point,visible,origin,osm_id,wikidata)
+ SELECT 'osm-'||replace(osm_id,'/','-'),name,context,ST_Point(lon,lat,4326),true,'osm',osm_id,wikidata FROM incoming
  ON CONFLICT (osm_id) DO UPDATE SET
+  wikidata=excluded.wikidata,
   name=CASE WHEN l.corrected_at IS NULL THEN excluded.name ELSE l.name END,
   context=CASE WHEN l.corrected_at IS NULL THEN excluded.context ELSE l.context END,
   -- Área sensível: o ponto público é a célula; o exato não vem do OSM de novo.
@@ -171,7 +179,8 @@ async function importPlaces(client, rows, { force = false } = {}) {
   -- Lugar unido a outro continua fora do ar.
   visible=(l.visible OR l.osm_missing_at IS NOT NULL) AND l.merged_into IS NULL,
   osm_missing_at=NULL
- WHERE (l.corrected_at IS NULL AND (l.name,l.context)<>(excluded.name,excluded.context))
+ WHERE l.wikidata IS DISTINCT FROM excluded.wikidata
+  OR (l.corrected_at IS NULL AND (l.name,l.context)<>(excluded.name,excluded.context))
   OR (l.corrected_at IS NULL AND NOT l.sensitive AND NOT ST_Equals(l.point,excluded.point))
   OR l.osm_missing_at IS NOT NULL
  RETURNING (xmax=0) AS inserted

@@ -11,6 +11,8 @@ bash scripts/db-test.sh bash -ec '
  node db/setup.cjs catalog
  # Lugares do OpenStreetMap, se já baixados com pnpm osm:fetch.
  if [[ -f db/osm/rio.json ]]; then node db/osm-import.cjs; fi
+ # Acervo do Commons e resumos da Wikipédia, se já baixados com pnpm archive:fetch.
+ if [[ -f db/archive/commons/manifest.json ]]; then node db/archive-import.cjs; fi
  PORT=$VACATION_API_PORT node dist/main.js &
  api_pid=$!
  node dist/identity/worker.js &

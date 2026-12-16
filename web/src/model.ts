@@ -51,6 +51,7 @@ export type Place = Point & {
 	origin?: "community" | "osm" | "archive";
 	posts: (Summary & { cover: string; alt: string; saves: number })[];
 	archive: (Credit & Photo)[];
+	wikipedia: { title: string; extract: string; url: string; license: string } | null;
 	nextOffset: number | null;
 };
 export type Post = Summary & {

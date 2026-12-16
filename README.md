@@ -21,7 +21,7 @@ O frontend em web/ usa React, TypeScript, Vite e Leaflet. Em Linux com Docker, N
 bash dev.sh
 ```
 
-No Aurora com dependências instaladas, usar `mise exec pnpm@11.9.0 -- bash dev.sh`. Abrir [Vacation](http://127.0.0.1:5261/). A busca aceita Rio de Janeiro. O Vite encaminha /api para 127.0.0.1:3261. Ctrl+C encerra a demonstração.
+No Aurora com dependências instaladas, usar `mise exec pnpm@11.9.0 -- bash dev.sh`. Abrir [Vacation](http://127.0.0.1:5261/). A busca aceita Rio de Janeiro. O Vite encaminha /api para 127.0.0.1:3261. Ctrl+C encerra a demonstração. Para ver os lugares do OSM e o acervo do Commons com resumos da Wikipédia (Centro, Santa Teresa e Zona Sul), rode antes em api/ `pnpm osm:fetch` e `pnpm archive:fetch`; os arquivos ficam fora do git e a demonstração os importa ([etapa 8](docs/tasks/conteudo/README.md)).
 
 Em web/, executar `pnpm build` para validar os metadados públicos, tipos e bundle. Para executar `pnpm test` com a demo e Chromium, configure a [caixa de teste](docs/tasks/contas/README.md) nos dois processos. A variável CHROMIUM_PATH aceita um executável alternativo. O build estático exige um proxy equivalente para /api.
 
@@ -43,7 +43,7 @@ pnpm demo
 
 A demonstração usa banco PostGIS efêmero, sem porta de banco publicada. Requer Docker local em Linux. Em outro terminal, execute `curl 'http://127.0.0.1:3261/search?q=Rio'`. As [cinco rotas públicas](docs/contratos/mapa.md) usam o catálogo de acervo na demonstração e dados sintéticos nos testes. O servidor HTTP escuta em 127.0.0.1 e aceita PORT. Interromper a demonstração encerra o banco temporário. A carga é exclusiva para o teste isolado.
 
-Para desenvolver com banco previamente preparado, configure VACATION_DATABASE_URL no ambiente local e use `pnpm dev`. Aplique as migrações de [api/db/migrations](api/db/migrations/), de 001 a 010, nessa ordem em banco novo de desenvolvimento, cada uma em transação própria. Sem configuração de banco, GET /health funciona e a leitura retorna 503. Nunca aponte os testes para bancos de uso real.
+Para desenvolver com banco previamente preparado, configure VACATION_DATABASE_URL no ambiente local e use `pnpm dev`. Aplique as migrações de [api/db/migrations](api/db/migrations/), de 001 a 011, nessa ordem em banco novo de desenvolvimento, cada uma em transação própria. Sem configuração de banco, GET /health funciona e a leitura retorna 503. Nunca aponte os testes para bancos de uso real.
 
 Use `pnpm bench` para a medição isolada. [Resultados e limites](docs/tasks/exploracao/evidencias.md).
 

@@ -125,7 +125,9 @@ export class PublicReader extends MapReader implements OnModuleDestroy {
   WHERE b.kind='post' AND b.target=p.id) AS saves
   FROM vacation.public_post p WHERE place_id=l.id) p ORDER BY ${ORDER[sort]} LIMIT $2 OFFSET $3) posts,
  ARRAY(SELECT json_build_object('source',source,'credit',credit,'license',license,'origin',origin,'url',url,'alt',alt)
- FROM vacation.archive_item WHERE place_id=l.id AND authorized ORDER BY id LIMIT $2 OFFSET $3) archive
+ FROM vacation.archive_item WHERE place_id=l.id AND authorized ORDER BY id LIMIT $2 OFFSET $3) archive,
+ (SELECT json_build_object('title',title,'extract',extract,'url',url,'license',license)
+  FROM vacation.place_wiki WHERE place_id=l.id) wikipedia
  FROM vacation.place l WHERE visible
  AND id=coalesce((SELECT merged_into FROM vacation.place WHERE id=$1),$1)`,
 			[id, limit + 1, offset],

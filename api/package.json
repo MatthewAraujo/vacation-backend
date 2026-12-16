@@ -16,7 +16,9 @@
 		"bench": "pnpm build && bash scripts/db-test.sh bash scripts/bench.sh",
 		"bench:map": "pnpm build && bash scripts/db-test.sh bash scripts/bench-map.sh",
 		"osm:fetch": "node db/osm-fetch.cjs",
-		"osm:import": "node db/osm-import.cjs"
+		"osm:import": "node db/osm-import.cjs",
+		"archive:fetch": "node db/archive-fetch.cjs",
+		"archive:import": "node db/archive-import.cjs"
 	},
 	"dependencies": {
 		"@nestjs/common": "~11.2.12",

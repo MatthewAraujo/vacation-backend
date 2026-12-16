@@ -2,6 +2,8 @@
 
 Acompanhamento no Linear: projeto Vacation · MVP (P-MAT-10).
 
+[Etapa 8 · Conteúdo inicial](docs/tasks/conteudo/README.md) · Critérios atendidos: fotos do Commons pelo Wikidata e resumo da Wikipédia
+
 [Etapa 7 · Moderação](docs/tasks/moderacao/README.md) · Critérios atendidos: regras, desfazer, unir lugares e área sensível
 
 [Etapa 6 · Páginas públicas](docs/tasks/paginas/README.md) · Critérios atendidos: lista de registros, filtros, Mais salvos e salvos no mapa

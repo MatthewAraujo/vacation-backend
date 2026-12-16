@@ -1102,6 +1102,40 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "wikipedia": {
+                      "description": "Primeiro parágrafo do artigo da Wikipédia em português, com link e licença.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "extract": {
+                              "type": "string",
+                              "maxLength": 1500
+                            },
+                            "url": {
+                              "type": "string",
+                              "pattern": "^https://pt\\.wikipedia\\.org/"
+                            },
+                            "license": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "extract",
+                            "url",
+                            "license"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1114,7 +1148,8 @@
                     "origin",
                     "posts",
                     "archive",
-                    "nextOffset"
+                    "nextOffset",
+                    "wikipedia"
                   ],
                   "additionalProperties": false
                 }

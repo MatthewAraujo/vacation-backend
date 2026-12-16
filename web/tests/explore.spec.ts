@@ -221,3 +221,34 @@ test("ano, até 3 registros e ordem mudam mapa e lista juntos", async ({
 	await expect(page.locator(".card")).toHaveCount(20);
 	await audit(page);
 });
+
+test("resumo da Wikipédia aparece separado, com link e licença", async ({
+	page,
+}) => {
+	await page.route("**/api/places/amanha*", async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		await route.fulfill({
+			response,
+			json: {
+				...body,
+				wikipedia: {
+					title: "Museu do Amanhã",
+					extract: "O Museu do Amanhã é um museu de ciências na Praça Mauá.",
+					url: "https://pt.wikipedia.org/wiki/Museu_do_Amanh%C3%A3",
+					license: "CC BY-SA 4.0",
+				},
+			},
+		});
+	});
+	await page.goto("/#/places/amanha");
+	const wiki = page.getByRole("region", { name: "Da Wikipédia" });
+	await expect(wiki).toContainText("museu de ciências na Praça Mauá");
+	await expect(
+		wiki.getByRole("link", { name: "“Museu do Amanhã”, na Wikipédia" }),
+	).toHaveAttribute("href", "https://pt.wikipedia.org/wiki/Museu_do_Amanh%C3%A3");
+	await expect(wiki.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
+		"href",
+		/creativecommons\.org\/licenses\/by-sa\/4\.0/,
+	);
+});

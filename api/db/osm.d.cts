@@ -6,6 +6,7 @@ export type OsmPlace = {
 	lat: number;
 	lon: number;
 	category: string;
+	wikidata: string | null;
 };
 export type OverpassElement = {
 	type: string;

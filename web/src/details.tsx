@@ -67,6 +67,8 @@ export function Dialog({
 	);
 }
 function creditURL(license: string) {
+	if (license === "CC0 1.0")
+		return "https://creativecommons.org/publicdomain/zero/1.0/";
 	const match = license.match(/^CC (BY(?:-SA)?) (\d\.\d)$/);
 	return match
 		? "https://creativecommons.org/licenses/" +
@@ -219,6 +221,23 @@ export function Details({
 					<MapIcon /> Ver no mapa
 				</button>
 				<Actions place={place} />
+				{place.wikipedia && (
+					<section className="wiki" aria-label="Da Wikipédia">
+						<h3>Da Wikipédia</h3>
+						<p>{place.wikipedia.extract}</p>
+						<p className="credit">
+							Texto de{" "}
+							<a href={place.wikipedia.url}>
+								“{place.wikipedia.title}”, na Wikipédia
+							</a>
+							, sob{" "}
+							<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">
+								{place.wikipedia.license}
+							</a>
+							.
+						</p>
+					</section>
+				)}
 				{place.posts.length > 0 && (
 					<>
 						<h3>Experiências</h3>

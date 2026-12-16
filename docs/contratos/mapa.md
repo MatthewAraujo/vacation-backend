@@ -10,7 +10,7 @@ A jornada abaixo descreve a amostra sintética da suíte de integração. A [dem
 2. `GET /exploration/map?west=-43.21&south=-22.95&east=-43.15&north=-22.90&zoom=5` retorna dois marcadores na amostra: o museu, com duas publicações, e o café, só de acervo. Com até 60 lugares na região, não há grupos.
 3. Numa região com mais de 60 lugares, `GET /exploration/gallery?…&cell=<cell>` lista os integrantes de um grupo. Usar o valor cell da resposta real, mantendo os parâmetros originais. Omitir cell para a galeria inteira. Acrescentar categoryId=cafes em ambas as rotas para filtrar.
 4. `GET /exploration/feed?…` lista os registros da mesma área para a lista ao lado do mapa: publicações públicas e, dos lugares sem publicação, as fotos de acervo. Traz total e places para o cabeçalho "N registros em M lugares". sort=saved ordena pelo número de pessoas que salvaram cada publicação; o padrão é a data de publicação. Acervo vem depois das publicações nas duas ordens.
-5. `GET /places/museum` retorna categorias, publicações resumidas e fotos de acervo em listas distintas. `GET /posts/new` traz fotos ordenadas, lugar e data da experiência com precisão de mês. Tratar a data da experiência como texto de calendário, sem conversão de fuso.
+5. `GET /places/museum` retorna categorias, publicações resumidas e fotos de acervo em listas distintas, e `wikipedia`: o primeiro parágrafo do artigo em português, com título, link e licença, ou null. `GET /posts/new` traz fotos ordenadas, lugar e data da experiência com precisão de mês. Tratar a data da experiência como texto de calendário, sem conversão de fuso.
 
 ## Parâmetros e estados
 
