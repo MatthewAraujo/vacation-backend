@@ -36,7 +36,7 @@ A ausência de EXIF não demonstra fraude. Fotos públicas e miniaturas devem pe
 | ID | Regra ou proposta | Consequência |
 |---|---|---|
 | D4a · Aprovada | Manter 1 a 10 fotos por publicação, com capa definida pela ordem. | O autor controla a narrativa. Validar o envio de dez fotos em conexão móvel. |
-| D4b · Data opcional aprovada | Ano, mês e ano ou dia completo. Proposta ainda aberta para P04 — impedir períodos inteiramente futuros em relação ao calendário do lugar. | Permite publicar lembranças sem inventar um dia. Um período em curso continua válido. |
+| D4b · Aprovada | Ano, mês e ano ou dia completo. Período inteiramente no futuro é recusado, pelo calendário de Brasília (Matthew, 16/12/2026). | Permite publicar lembranças sem inventar um dia. Um período em curso continua válido. |
 | D4c · Aprovada | Aceitar ajustes fiéis à cena e proteção de identidade. Recusar alterações que deturpem a experiência. | Casos ambíguos exigem revisão humana. |
 | D4d · Pendente | Avaliar JPEG, PNG, WebP e HEIC com amostras de celulares antes de fixar limites por foto e por envio. | Medir compatibilidade, tempo e custo. Formatos, tamanhos e retenção de originais continuam em aberto. |
 | D4e · Pendente | Pedir nova confirmação do ponto ao corrigir o lugar de uma publicação. | Definir se o próprio autor pode transferir o relato ou se precisa de revisão para evitar abuso. |

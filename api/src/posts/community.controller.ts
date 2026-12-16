@@ -25,6 +25,7 @@ import {
 import { FilesInterceptor } from "@nestjs/platform-express";
 import type { PoolClient } from "pg";
 import { IdentityService } from "../identity/identity.service";
+import { checkExperienceDate } from "./experience-date";
 import { prepare } from "./photos";
 
 type Member = { uid: string; moderator: boolean };
@@ -193,15 +194,8 @@ export class CommunityController {
 			body = value(form.body, 4000, true) || null,
 			date = value(form.date, 10, true) || null;
 		if (date) {
-			const full = date + ({ 4: "-01-01", 7: "-01" }[date.length] ?? "");
-			const parsed = new Date(`${full}T00:00:00Z`);
-			if (
-				!/^\d{4}(-\d\d(-\d\d)?)?$/.test(date) ||
-				date.startsWith("0000") ||
-				!Number.isFinite(parsed.getTime()) ||
-				parsed.toISOString().slice(0, 10) !== full
-			)
-				throw new BadRequestException("Data inválida.");
+			const check = checkExperienceDate(date);
+			if (!check.ok) throw new BadRequestException(check.reason);
 		}
 		let order: Input[];
 		try {
