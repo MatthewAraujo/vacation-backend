@@ -1,0 +1,8 @@
+node_modules
+dist
+test
+coverage
+db/archive
+db/bench
+*.log
+.env*

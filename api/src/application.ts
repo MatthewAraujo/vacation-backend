@@ -19,6 +19,7 @@ export async function startApplication(port: number, delivery?: Delivery) {
 		next();
 	});
 	app.enableShutdownHooks();
-	await app.listen(port, "127.0.0.1");
+	// Fora de contêiner, só loopback. A imagem define 0.0.0.0 e o host publica a porta em 127.0.0.1.
+	await app.listen(port, process.env.VACATION_HOST ?? "127.0.0.1");
 	return app;
 }

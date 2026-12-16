@@ -1,5 +1,7 @@
 # Trabalho atual
 
+[Etapa 1 · Base](docs/tasks/base/README.md) · Preparação local concluída, falta o servidor
+
 [Etapa 3 · Mapa](docs/tasks/mapa/README.md) · Critérios atendidos, agrupamento e lista conforme a especificação
 
 [Busca pública](docs/tasks/busca/README.md) · Parte da etapa 3, validada
