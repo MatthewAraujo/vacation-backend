@@ -56,8 +56,8 @@ jobs:
         working-directory: api
       - run: pnpm install --frozen-lockfile
         working-directory: web
-      - run: pnpm exec playwright install --with-deps chromium
-        working-directory: web
+      # O instalador do Playwright trava ao descompactar com Node 26; o runner já traz o Chrome.
+      - run: echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: pnpm build
         working-directory: web
       - run: pnpm test:accounts
