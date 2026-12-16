@@ -7,10 +7,14 @@ export class ExploreMap {
 		bounds,
 		zoom,
 		categoryId,
+		year,
+		few,
 	}: {
 		bounds: Bounds;
 		zoom: number;
 		categoryId?: string;
+		year?: string;
+		few?: boolean;
 	}) {
 		const viewport = new Viewport(bounds);
 		if (!Number.isFinite(zoom) || zoom < 0)
@@ -21,6 +25,8 @@ export class ExploreMap {
 			viewport,
 			zoom,
 			categoryId,
+			year,
+			few,
 		});
 		return { markers };
 	}

@@ -68,6 +68,25 @@
               "minLength": 1,
               "pattern": "\\S"
             }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Ano da experiência. Só publicações daquele ano; lugares só de acervo saem.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}$"
+            }
+          },
+          {
+            "name": "few",
+            "in": "query",
+            "required": false,
+            "description": "Só lugares com até 3 registros.",
+            "schema": {
+              "const": "true"
+            }
           }
         ],
         "responses": {
@@ -313,6 +332,25 @@
             }
           },
           {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Ano da experiência. Só publicações daquele ano; lugares só de acervo saem.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}$"
+            }
+          },
+          {
+            "name": "few",
+            "in": "query",
+            "required": false,
+            "description": "Só lugares com até 3 registros.",
+            "schema": {
+              "const": "true"
+            }
+          },
+          {
             "name": "cell",
             "in": "query",
             "required": false,
@@ -489,6 +527,311 @@
         }
       }
     },
+    "/exploration/feed": {
+      "get": {
+        "operationId": "feed",
+        "parameters": [
+          {
+            "name": "west",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "south",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "east",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "north",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Ano da experiência. Só publicações daquele ano; lugares só de acervo saem.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}$"
+            }
+          },
+          {
+            "name": "few",
+            "in": "query",
+            "required": false,
+            "description": "Só lugares com até 3 registros.",
+            "schema": {
+              "const": "true"
+            }
+          },
+          {
+            "name": "cell",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+:[0-9]+$"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "recent ordena pela data de publicação; saved pelo número de pessoas que salvaram. Acervo vem depois das publicações.",
+            "schema": {
+              "enum": [
+                "recent",
+                "saved"
+              ],
+              "default": "recent"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta pública",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Registros na área com os filtros"
+                    },
+                    "places": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Lugares com esses registros"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "post",
+                              "archive"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "username": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "publishedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "experienceDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "cover": {
+                            "type": "string"
+                          },
+                          "alt": {
+                            "type": "string"
+                          },
+                          "placeId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "context": {
+                            "type": "string"
+                          },
+                          "latitude": {
+                            "type": "number"
+                          },
+                          "longitude": {
+                            "type": "number"
+                          },
+                          "saves": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "attribution": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "credit": {
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "type": "string"
+                                  },
+                                  "license": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "source",
+                                  "credit",
+                                  "origin",
+                                  "license"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "title",
+                          "username",
+                          "publishedAt",
+                          "experienceDate",
+                          "cover",
+                          "alt",
+                          "placeId",
+                          "name",
+                          "context",
+                          "latitude",
+                          "longitude",
+                          "saves",
+                          "attribution"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextOffset": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "places",
+                    "items",
+                    "nextOffset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro ou área inválida"
+          },
+          "500": {
+            "description": "Falha interna de leitura"
+          },
+          "503": {
+            "description": "Banco não configurado"
+          }
+        },
+        "summary": "Registros da área para a lista ao lado do mapa"
+      }
+    },
     "/search": {
       "get": {
         "operationId": "search",
@@ -603,6 +946,19 @@
               "minimum": 0,
               "default": 0
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "recent ordena pela data de publicação; saved pelo número de pessoas que salvaram. Acervo vem depois das publicações.",
+            "schema": {
+              "enum": [
+                "recent",
+                "saved"
+              ],
+              "default": "recent"
+            }
           }
         ],
         "responses": {
@@ -682,6 +1038,10 @@
                           },
                           "alt": {
                             "type": "string"
+                          },
+                          "saves": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         },
                         "required": [
@@ -691,7 +1051,8 @@
                           "publishedAt",
                           "experienceDate",
                           "cover",
-                          "alt"
+                          "alt",
+                          "saves"
                         ],
                         "additionalProperties": false
                       }

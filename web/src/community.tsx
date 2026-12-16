@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type FormEvent } from "react";
 import {
 	ArrowLeft,
 	ArrowRight,
@@ -30,6 +30,11 @@ type Item = {
 	name: string;
 	id: string;
 	placeStatus?: PlaceStatus;
+	// Salvos: o lugar do item, para o mapa dos salvos.
+	placeId?: string;
+	placeName?: string;
+	latitude?: number;
+	longitude?: number;
 };
 type Review = {
 	id: string;
@@ -346,6 +351,7 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 			{warning}
 			{tab === "Salvos" && (
 				<>
+					<SavedMap items={items.saved} go={go} />
 					<h3>Lugares</h3>
 					{links(
 						items.saved.filter((x) => x.kind === "place"),
@@ -454,6 +460,74 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 				) : (
 					<p>Fila vazia.</p>
 				))}
+		</>
+	);
+}
+
+// Etapa 6: os lugares salvos e os lugares das publicações salvas no mapa.
+// A lista logo abaixo traz os mesmos itens para teclado e leitor de tela.
+function SavedMap({ items, go }: { items: Item[]; go: (r: string) => void }) {
+	const ref = useRef<HTMLDivElement>(null);
+	const open = useRef(go);
+	open.current = go;
+	const places = useMemo(() => {
+		const seen = new Map<
+			string,
+			{ placeId: string; placeName: string; latitude: number; longitude: number }
+		>();
+		for (const x of items)
+			if (x.placeId && x.latitude !== undefined && !seen.has(x.placeId))
+				seen.set(x.placeId, {
+					placeId: x.placeId,
+					placeName: x.placeName ?? x.name,
+					latitude: x.latitude,
+					longitude: x.longitude ?? 0,
+				});
+		return [...seen.values()];
+	}, [items]);
+	useEffect(() => {
+		if (!places.length) return;
+		const map = L.map(ref.current!, {
+			attributionControl: false,
+			zoomControl: false,
+			keyboard: false,
+		});
+		L.tileLayer(basemap.url, { maxZoom: basemap.maxZoom }).addTo(map);
+		for (const p of places)
+			L.circleMarker([p.latitude, p.longitude], {
+				radius: 9,
+				color: "#04624f",
+				fillColor: "#14a37f",
+				fillOpacity: 0.9,
+				weight: 2,
+			})
+				.bindTooltip(p.placeName)
+				.on("click", () => open.current("places/" + p.placeId))
+				.addTo(map);
+		map.fitBounds(
+			L.latLngBounds(places.map((p) => [p.latitude, p.longitude])),
+			{ padding: [30, 30], maxZoom: 15 },
+		);
+		return () => {
+			map.remove();
+		};
+	}, [places]);
+	if (!places.length) return null;
+	return (
+		<>
+			<div
+				className="saved-map"
+				ref={ref}
+				role="img"
+				aria-label={
+					"Mapa com " +
+					places.length +
+					(places.length === 1 ? " lugar salvo" : " lugares salvos")
+				}
+			/>
+			<small className="credit">
+				© <a href={basemap.credit.href}>{basemap.credit.label}</a>
+			</small>
 		</>
 	);
 }

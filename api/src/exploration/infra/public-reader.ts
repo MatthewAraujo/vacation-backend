@@ -10,7 +10,7 @@ import {
 	MapReader,
 	type Marker,
 } from "../application/map-reader";
-import { cards, groups, spatial } from "./spatial";
+import { cards, feed, groups, ORDER, type Sort, spatial } from "./spatial";
 
 @Injectable()
 export class PublicReader extends MapReader implements OnModuleDestroy {
@@ -84,17 +84,46 @@ export class PublicReader extends MapReader implements OnModuleDestroy {
 		};
 	}
 
+	async feed(
+		query: MapQuery,
+		cell: string | undefined,
+		sort: Sort,
+		limit: number,
+		offset: number,
+	) {
+		const { sql, args } = spatial(query);
+		const [{ total, places, items }] = await this.rows(sql + feed(sort), [
+			...args,
+			cell ?? null,
+			limit + 1,
+			offset,
+		]);
+		return {
+			total,
+			places,
+			items: items.slice(0, limit),
+			nextOffset: items.length > limit ? offset + limit : null,
+		};
+	}
+
 	async search(q: string) {
 		const { sql, args } = publicSearch(q);
 		return { items: await this.rows(sql, args) };
 	}
-	async place(id: string, limit: number, offset: number) {
+	async place(
+		id: string,
+		limit: number,
+		offset: number,
+		sort: Sort = "recent",
+	) {
 		const [place] = await this.rows(
 			`SELECT id,name,context,ST_X(point) longitude,ST_Y(point) latitude,origin,
  ARRAY(SELECT category_id FROM vacation.place_category WHERE place_id=l.id ORDER BY category_id) categories,
  ARRAY(SELECT json_build_object('id',id,'username',username,'cover',cover,'alt',alt,
- 'title',title,'publishedAt',published_at,'experienceDate',experience_date)
- FROM vacation.public_post WHERE place_id=l.id ORDER BY published_at DESC,id LIMIT $2 OFFSET $3) posts,
+ 'title',title,'publishedAt',"publishedAt",'experienceDate',experience_date,'saves',saves)
+ FROM (SELECT p.*,p.published_at AS "publishedAt",(SELECT count(*)::int FROM vacation.bookmark b
+  WHERE b.kind='post' AND b.target=p.id) AS saves
+  FROM vacation.public_post p WHERE place_id=l.id) p ORDER BY ${ORDER[sort]} LIMIT $2 OFFSET $3) posts,
  ARRAY(SELECT json_build_object('source',source,'credit',credit,'license',license,'origin',origin,'url',url,'alt',alt)
  FROM vacation.archive_item WHERE place_id=l.id AND authorized ORDER BY id LIMIT $2 OFFSET $3) archive
  FROM vacation.place l WHERE visible AND id=$1`,

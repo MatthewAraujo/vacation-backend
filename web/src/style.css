@@ -964,3 +964,67 @@ dialog::backdrop {
 .search .popover button svg {
 	flex-shrink: 0;
 }
+
+/* Etapa 6: ordenação, filtros extras e registros da lista. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.list-tools {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.sort,
+.more-filters label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--muted);
+}
+.sort select,
+.more-filters select {
+	font: inherit;
+	color: #263536;
+	border: 1px solid #d5dfdf;
+	border-radius: 9px;
+	padding: 6px 8px;
+	background: white;
+}
+.more-filters {
+	border-top: 1px solid #e4ecec;
+	margin-top: 6px;
+	padding: 10px 13px 6px;
+	display: grid;
+	gap: 12px;
+}
+.more-filters label {
+	justify-content: space-between;
+	color: #263536;
+	font-size: 14px;
+}
+.more-filters .check {
+	justify-content: flex-start;
+}
+.caption .meta {
+	color: var(--muted);
+	font-size: 12px;
+	margin-top: 3px;
+}
+.saved-map {
+	height: 260px;
+	border-radius: 14px;
+	overflow: hidden;
+	margin: 8px 0 4px;
+}
+.saved-map + .credit {
+	font-size: 12px;
+	color: var(--muted);
+}

@@ -18,6 +18,10 @@ export interface MapQuery {
 	viewport: Viewport;
 	zoom: number;
 	categoryId?: string;
+	// Ano da experiência (AAAA): só publicações daquele ano; acervo sai.
+	year?: string;
+	// Só lugares com até 3 registros (publicações, ou fotos de acervo sem publicação).
+	few?: boolean;
 }
 
 export abstract class MapReader {

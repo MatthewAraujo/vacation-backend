@@ -62,6 +62,11 @@ test("local contributor publishes, reorders, saves, edits, reports and deletes",
 	await page.getByRole("button", { name: "Excluir", exact: true }).click();
 	await expect(page.locator("dialog h2")).toHaveText("Praia de Copacabana");
 	expect((await page.request.get(url!)).status()).toBe(404);
+	// Etapa 6: o lugar salvo aparece depois no mapa dos salvos.
+	await page.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: "Salvo", exact: true }),
+	).toBeVisible();
 	await page.keyboard.press("Escape");
 
 	// RN-PLC-11: nome parecido a até 50 m avisa, e quem sugere pode enviar mesmo assim.
@@ -84,6 +89,9 @@ test("local contributor publishes, reorders, saves, edits, reports and deletes",
 	await expect(page.getByText("Publicação guardada.", { exact: false })).toBeVisible();
 	await page.keyboard.press("Escape");
 	await page.getByRole("button", { name: "Salvos e contribuições" }).click();
+	// Etapa 6: o lugar salvo aparece no mapa dos salvos.
+	await expect(page.getByRole("img", { name: "Mapa com 1 lugar salvo" })).toBeVisible();
+	await expect(page.locator(".saved-map path.leaflet-interactive")).toHaveCount(1);
 	await page.getByRole("button", { name: "Publicações", exact: true }).click();
 	const waiting = page.getByRole("button", {
 		name: name + " pendente · aguardando aprovação do lugar",

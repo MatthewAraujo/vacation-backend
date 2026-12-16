@@ -26,7 +26,7 @@ export type Controls = { world: () => void; go: (p: Point, z: number) => void };
 type Props = {
 	onMove: (view: Bounds) => void;
 	markers: Marker[];
-	cards: Card[];
+	cards: Pick<Card, "placeId" | "name" | "latitude" | "longitude" | "cover">[];
 	view: Bounds | null;
 	controls: React.RefObject<Controls | null>;
 	onSelect: (m: Marker) => void;

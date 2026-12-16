@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function explore(page: Page) {
 	await page.goto("/");
-	await expect(page.getByText("20+ lugares nesta área")).toBeAttached();
+	await expect(page.getByText("21 registros em 21 lugares")).toBeAttached();
 }
 async function audit(page: Page) {
 	const results = await new AxeBuilder({ page })
@@ -33,7 +33,7 @@ test("Rio search and zoom preserve the map while opening a place", async ({
 }) => {
 	await explore(page);
 	await page.keyboard.press("/");
-	const search = page.getByRole("combobox");
+	const search = page.locator("header").getByRole("combobox");
 	await expect(search).toBeFocused();
 	await search.fill("Rio de Janeiro");
 	await expect(page.getByRole("option").first()).toContainText(
@@ -76,7 +76,7 @@ test("mobile map, group, gallery and scroll restoration", async ({ page }) => {
 			},
 		});
 	});
-	await page.route(/\/api\/exploration\/gallery\?.*cell=/, (route) =>
+	await page.route(/\/api\/exploration\/feed\?.*cell=/, (route) =>
 		route.continue({ url: route.request().url().replace(/&cell=[^&]*/, "") }),
 	);
 	await page.setViewportSize({ width: 390, height: 820 });
@@ -89,10 +89,10 @@ test("mobile map, group, gallery and scroll restoration", async ({ page }) => {
 	await expect(page.locator("h1")).toHaveText("Neste grupo");
 	await page.getByText("Toda a área").click();
 	await expect(page.locator(".card")).toHaveCount(20);
-	// A lista carrega 20 lugares por vez (Especificação 0.2).
-	await page.getByRole("button", { name: "Carregar mais" }).click();
+	// A lista carrega 20 publicações por vez (Especificação 0.2).
+	await page.getByRole("button", { name: "Carregar mais registros" }).click();
 	await expect(page.locator(".card")).toHaveCount(21);
-	await expect(page.getByText("21 lugares nesta área")).toBeAttached();
+	await expect(page.getByText("21 registros em 21 lugares")).toBeAttached();
 	await page.locator(".scroll").evaluate((e) => (e.scrollTop = 450));
 	const scroll = await page.locator(".scroll").evaluate((e) => e.scrollTop);
 	await page.getByText("Ver mapa", { exact: true }).click();
@@ -118,7 +118,7 @@ test("direct URL, failed request and retry", async ({ page }) => {
 test("delayed results cannot replace a later filter", async ({ page }) => {
 	await explore(page);
 	await page.route(
-		"**/api/exploration/gallery?*categoryId=nature*",
+		"**/api/exploration/feed?*categoryId=nature*",
 		async (route) => {
 			const response = await route.fetch();
 			await new Promise((resolve) => setTimeout(resolve, 600));
@@ -126,7 +126,7 @@ test("delayed results cannot replace a later filter", async ({ page }) => {
 		},
 	);
 	await page.getByRole("button", { name: "Categorias" }).click();
-	const slow = page.waitForRequest(/gallery.*categoryId=nature/);
+	const slow = page.waitForRequest(/feed.*categoryId=nature/);
 	await page.getByRole("button", { name: "Natureza" }).click();
 	await slow;
 	await page.getByRole("button", { name: "Natureza" }).click();
@@ -173,14 +173,14 @@ test("empty result is distinct from a transport error", async ({ page }) => {
 	await explore(page);
 	await page.getByRole("button", { name: "Categorias" }).click();
 	await page.getByRole("button", { name: "Cafés" }).click();
-	await expect(page.getByText("Nenhum lugar nesta área")).toBeVisible();
-	await page.getByText("Limpar filtro").click();
+	await expect(page.getByText("Nenhum registro nesta área")).toBeVisible();
+	await page.getByText("Limpar filtros").click();
 	await expect(page.locator(".card")).toHaveCount(20);
 });
 test("busca sem acentos combina nome e cidade a 390 px", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await explore(page);
-	const input = page.getByRole("combobox");
+	const input = page.locator("header").getByRole("combobox");
 	await input.fill("amanha rio");
 	const match = page.getByRole("option", { name: /Museu do Amanhã/ });
 	await expect(match).toContainText("Lugar · Rio de Janeiro");
@@ -191,4 +191,33 @@ test("busca sem acentos combina nome e cidade a 390 px", async ({ page }) => {
 	await input.press("ArrowDown");
 	await input.press("Enter");
 	await expect(page.locator("dialog h2")).toHaveText("Museu do Amanhã");
+});
+test("ano, até 3 registros e ordem mudam mapa e lista juntos", async ({
+	page,
+}) => {
+	// Etapa 6. A demonstração só tem acervo: uma foto por lugar e nenhuma data.
+	await explore(page);
+	const pins = page.locator('.pin-holder[data-place]:not([data-place=""])');
+	await expect(pins).toHaveCount(21);
+	await page.getByRole("button", { name: "Categorias" }).click();
+	const year = page.waitForRequest(/map\?.*year=2024/);
+	await page.getByLabel("Ano da experiência").selectOption("2024");
+	await year;
+	await expect(page.getByText("Nenhum registro nesta área")).toBeVisible();
+	await expect(pins).toHaveCount(0);
+	await page.getByLabel("Ano da experiência").selectOption("");
+	const few = page.waitForRequest(/feed\?.*few=true/);
+	await page.getByLabel("Só lugares com até 3 registros").check();
+	await few;
+	await expect(page.getByText("21 registros em 21 lugares")).toBeAttached();
+	await expect(pins).toHaveCount(21);
+	await page.keyboard.press("Escape");
+	await expect(
+		page.getByRole("button", { name: "Categorias · até 3 registros" }),
+	).toBeVisible();
+	const saved = page.waitForRequest(/feed\?.*sort=saved/);
+	await page.getByLabel("Ordenar por").selectOption("saved");
+	await saved;
+	await expect(page.locator(".card")).toHaveCount(20);
+	await audit(page);
 });

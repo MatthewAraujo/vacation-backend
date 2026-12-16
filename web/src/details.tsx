@@ -22,6 +22,7 @@ import {
 	type Post,
 	type Photo,
 	type Point,
+	type Sort,
 	categories,
 } from "./model";
 
@@ -134,10 +135,13 @@ export function Details({
 }) {
 	const [data, setData] = useState<Place | Post>(),
 		[error, setError] = useState(""),
-		[busy, setBusy] = useState(false);
+		[busy, setBusy] = useState(false),
+		[sort, setSort] = useState<Sort>("recent");
+	// Só a página do lugar ordena; a da publicação ignora o parâmetro.
+	const order = route.startsWith("places/") && sort === "saved" ? "sort=saved" : "";
 	useEffect(() => {
 		const a = new AbortController();
-		request<Place | Post>(route, a.signal)
+		request<Place | Post>(route + (order ? "?" + order : ""), a.signal)
 			.then((v) => {
 				if (!a.signal.aborted) setData(v);
 			})
@@ -145,7 +149,7 @@ export function Details({
 				if (!a.signal.aborted) setError(e.message);
 			});
 		return () => a.abort();
-	}, [route]);
+	}, [route, order]);
 	if (!data)
 		return (
 			<p role="status" className="notice">
@@ -180,7 +184,9 @@ export function Details({
 	async function more() {
 		setBusy(true);
 		try {
-			const page = await request<Place>(route + "?offset=" + place.nextOffset);
+			const page = await request<Place>(
+				route + "?offset=" + place.nextOffset + (order ? "&" + order : ""),
+			);
 			setData({
 				...page,
 				posts: place.posts.concat(page.posts),
@@ -216,6 +222,24 @@ export function Details({
 				{place.posts.length > 0 && (
 					<>
 						<h3>Experiências</h3>
+						{(place.posts.length > 1 || place.nextOffset !== null) && (
+							<div className="actions" role="group" aria-label="Ordenar experiências">
+								{(
+									[
+										["recent", "Mais recentes"],
+										["saved", "Mais salvos"],
+									] as const
+								).map(([value, label]) => (
+									<button
+										key={value}
+										aria-pressed={sort === value}
+										onClick={() => setSort(value)}
+									>
+										{label}
+									</button>
+								))}
+							</div>
+						)}
 						{place.posts.map((p) => (
 							<button
 								className="post"

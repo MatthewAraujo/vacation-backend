@@ -49,7 +49,7 @@ export type Place = Point & {
 	context: string;
 	categories: string[];
 	origin?: "community" | "osm" | "archive";
-	posts: (Summary & { cover: string; alt: string })[];
+	posts: (Summary & { cover: string; alt: string; saves: number })[];
 	archive: (Credit & Photo)[];
 	nextOffset: number | null;
 };
@@ -60,6 +60,31 @@ export type Post = Summary & {
 		Point & { status?: "approved" | "pending" | "refused" };
 };
 export type Collection = { items: Card[]; nextOffset: number | null };
+// Registro da lista ao lado do mapa: publicação da comunidade ou foto de acervo.
+export type Entry = Point & {
+	kind: "post" | "archive";
+	id: string;
+	title: string | null;
+	username: string | null;
+	publishedAt: string | null;
+	experienceDate: string | null;
+	cover: string;
+	alt: string;
+	placeId: string;
+	name: string;
+	context: string;
+	saves: number;
+	attribution: Credit | null;
+};
+export type Feed = {
+	total: number;
+	places: number;
+	items: Entry[];
+	nextOffset: number | null;
+};
+export type Sort = "recent" | "saved";
+export type Filter = { category: string; year: string; few: boolean };
+export const noFilter: Filter = { category: "", year: "", few: false };
 export async function request<T>(
 	url: string,
 	signal?: AbortSignal,
@@ -87,10 +112,17 @@ export const categories: Record<string, string> = {
 	trails: "Trilhas",
 	hidden: "Lugares escondidos",
 };
-export function query(view: Bounds, category: string, cell?: string) {
+export function query(
+	view: Bounds,
+	filter: Filter,
+	extra: { cell?: string; sort?: Sort } = {},
+) {
 	const q = new URLSearchParams();
 	for (const [key, value] of Object.entries(view)) q.set(key, String(value));
-	if (category) q.set("categoryId", category);
-	if (cell) q.set("cell", cell);
+	if (filter.category) q.set("categoryId", filter.category);
+	if (filter.year) q.set("year", filter.year);
+	if (filter.few) q.set("few", "true");
+	if (extra.cell) q.set("cell", extra.cell);
+	if (extra.sort && extra.sort !== "recent") q.set("sort", extra.sort);
 	return q.toString();
 }

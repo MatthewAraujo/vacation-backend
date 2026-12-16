@@ -11,6 +11,7 @@ import {
 import { Viewport } from "../core/geo/viewport";
 import { ExploreMap } from "./application/explore-map";
 import { PublicReader } from "./infra/public-reader";
+import type { Sort } from "./infra/spatial";
 
 type Params = Record<string, unknown>;
 function text(value: unknown) {
@@ -57,11 +58,35 @@ function spatialParams(q: Params) {
 	const categoryId =
 		q.categoryId === undefined ? undefined : text(q.categoryId);
 	if (zoom < 0) throw new BadRequestException();
+	const year = q.year === undefined ? undefined : text(q.year);
+	if (year !== undefined && !/^\d{4}$/.test(year))
+		throw new BadRequestException();
+	if (q.few !== undefined && q.few !== "true") throw new BadRequestException();
+	const few = q.few === "true";
 	try {
-		return { viewport: new Viewport(bounds), bounds, zoom, categoryId };
+		return {
+			viewport: new Viewport(bounds),
+			bounds,
+			zoom,
+			categoryId,
+			year,
+			few,
+		};
 	} catch {
 		throw new BadRequestException("Invalid bounds");
 	}
+}
+
+function sortParam(q: Params): Sort {
+	if (q.sort === undefined) return "recent";
+	if (q.sort !== "recent" && q.sort !== "saved")
+		throw new BadRequestException();
+	return q.sort;
+}
+function cellParam(q: Params) {
+	const cell = q.cell === undefined ? undefined : text(q.cell);
+	if (cell && !/^\d+:\d+$/.test(cell)) throw new BadRequestException();
+	return cell;
 }
 
 @Controller()
@@ -73,9 +98,17 @@ export class PublicController {
 	}
 	@Get("exploration/gallery")
 	gallery(@Query() q: Params) {
-		const cell = q.cell === undefined ? undefined : text(q.cell);
-		if (cell && !/^\d+:\d+$/.test(cell)) throw new BadRequestException();
-		return this.reader.gallery(spatialParams(q), cell, ...page(q));
+		return this.reader.gallery(spatialParams(q), cellParam(q), ...page(q));
+	}
+	// Registros da área para a lista ao lado do mapa, com os filtros do mapa.
+	@Get("exploration/feed")
+	feed(@Query() q: Params) {
+		return this.reader.feed(
+			spatialParams(q),
+			cellParam(q),
+			sortParam(q),
+			...page(q),
+		);
 	}
 	@Get("search")
 	search(@Query() q: Params) {
@@ -91,7 +124,7 @@ export class PublicController {
 
 	@Get("places/:id")
 	async place(@Param("id") id: string, @Query() q: Params) {
-		const place = await this.reader.place(text(id), ...page(q));
+		const place = await this.reader.place(text(id), ...page(q), sortParam(q));
 		if (!place) throw new NotFoundException();
 		return place;
 	}

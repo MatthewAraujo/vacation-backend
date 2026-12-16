@@ -136,7 +136,9 @@ export class CommunityController {
 			[m.uid],
 		);
 		const saved = await this.db.query(
-			`SELECT b.kind,b.target AS id,coalesce(p.title,l.name) AS name FROM vacation.bookmark b
+			`SELECT b.kind,b.target AS id,coalesce(p.title,l.name) AS name,
+ l.id AS "placeId",l.name AS "placeName",ST_Y(l.point) AS latitude,ST_X(l.point) AS longitude
+ FROM vacation.bookmark b
  LEFT JOIN vacation.public_post p ON b.kind='post' AND p.id=b.target
  JOIN vacation.place l ON l.id=CASE WHEN b.kind='place' THEN b.target ELSE p.place_id END AND l.visible
  WHERE b.user_id=$1 ORDER BY b.created_at DESC`,

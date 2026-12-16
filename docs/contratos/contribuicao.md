@@ -6,7 +6,7 @@ Prefixo do navegador `/api/community`. A API recebe `/community`. Fotos visívei
 |---|---|
 | GET archive/:id ou photos/:id | Retorna a imagem quando o conteúdo está público. Foto de publicação em lugar pendente ou recusado abre só para o autor, pela sessão. |
 | GET post/:id | O autor lê a própria publicação, inclusive em lugar pendente ou recusado. place.status indica approved, pending ou refused. |
-| GET mine | Salvos privados, propostas e dados da conta para a área de contribuição. Cada publicação traz placeStatus. A fila é restrita à moderação. |
+| GET mine | Salvos privados, propostas e dados da conta para a área de contribuição. Cada publicação traz placeStatus. Cada salvo traz placeId, placeName, latitude e longitude do lugar, para o mapa dos salvos. A fila é restrita à moderação. |
 | POST save | kind igual a place ou post, target e save booleano. |
 | POST post | Multipart com place, confirm igual a true, order em JSON e photos para novas fotos. id indica edição. title até 160 caracteres, body até 4000 e date em AAAA, AAAA-MM ou AAAA-MM-DD são opcionais; período inteiramente no futuro (calendário de Brasília) é recusado. place aceita lugar no ar ou lugar pendente sugerido pelo próprio autor. Na edição, o lugar só muda se o atual foi recusado; senão 409. |
 | DELETE post/:id | Exclusão pelo autor. |
