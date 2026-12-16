@@ -1,0 +1,838 @@
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import {
+	ArrowLeft,
+	ArrowRight,
+	Bookmark,
+	Check,
+	Flag,
+	MapPin,
+	Plus,
+	Trash2,
+	X,
+	Camera,
+} from "lucide-react";
+import L from "leaflet";
+import { Dialog } from "./details";
+import {
+	categories,
+	request,
+	type Place,
+	type Post,
+	type Result,
+	type Photo,
+} from "./model";
+import "./community.css";
+
+type Item = { kind: "post" | "place"; name: string; id: string };
+type Review = {
+	id: string;
+	kind: string;
+	reason: string;
+	target: string;
+	payload?: {
+		name: string;
+		context: string;
+		lat: number;
+		lon: number;
+		category: string;
+	};
+};
+type Mine = {
+	posts: Item[];
+	saved: Item[];
+	moderator: boolean;
+	reviews: Review[];
+	suggestions: {
+		id: string;
+		target: string;
+		name: string;
+		outcome: string | null;
+	}[];
+};
+type Action = {
+	type: "mine" | "write" | "edit" | "review" | "suggest";
+	place?: Place;
+	post?: Post;
+};
+const changed = () => window.dispatchEvent(new Event("refresh-map"));
+function open(action: Action) {
+	window.dispatchEvent(new CustomEvent("community", { detail: action }));
+}
+async function api<T>(
+	path: string,
+	body?: object,
+	method = body ? "POST" : "GET",
+): Promise<T> {
+	const form = body instanceof FormData;
+	const response = await fetch("/api/community/" + path, {
+		method,
+		headers: form ? {} : { "Content-Type": "application/json" },
+		body: form ? body : body ? JSON.stringify(body) : undefined,
+		cache: "no-store",
+	});
+	if (response.status === 401 || (response.status === 403 && path === "mine")) {
+		window.dispatchEvent(new Event("show-account"));
+		throw Error("Entre e complete o perfil para continuar.");
+	}
+	const data = await response.json().catch(() => null);
+	if (!response.ok)
+		throw Error(
+			response.status === 413
+				? "Cada foto deve ter no máximo 5 MiB."
+				: data?.message || "Não foi possível completar a ação.",
+		);
+	return data;
+}
+function useTask() {
+	const [busy, set] = useState(false),
+		[error, fail] = useState("");
+	async function run(fn: () => Promise<void>) {
+		if (busy) return;
+		set(true);
+		fail("");
+		try {
+			await fn();
+		} catch (e) {
+			fail(e instanceof Error ? e.message : "Tente novamente.");
+		} finally {
+			set(false);
+		}
+	}
+	return { busy, run, warning: error ? <p role="alert">{error}</p> : null };
+}
+export function Actions({ post, place }: { post?: Post; place?: Place }) {
+	const [mine, set] = useState<Mine>();
+	const id = (post || place)!.id;
+	const kind = post ? "post" : "place";
+	const saved = mine?.saved.some((x) => x.id === id && x.kind === kind);
+	const own = post && mine?.posts.some((x) => x.id === id);
+	const { busy, run, warning } = useTask();
+	useEffect(() => {
+		let active = true;
+		function read() {
+			fetch("/api/community/mine")
+				.then((r) => (r.ok ? r.json() : undefined))
+				.then((v) => {
+					if (active) set(v);
+				})
+				.catch(() => {
+					if (active) set(undefined);
+				});
+		}
+		read();
+		window.addEventListener("account-change", read);
+		return () => {
+			active = false;
+			window.removeEventListener("account-change", read);
+		};
+	}, []);
+	return (
+		<div className="actions">
+			<button
+				disabled={busy}
+				onClick={() =>
+					run(async () => {
+						if (!mine) {
+							await api("mine");
+							return;
+						}
+						await api("save", { target: id, kind, save: !saved });
+						set(await api("mine"));
+					})
+				}
+			>
+				<Bookmark fill={saved ? "currentColor" : "none"} />
+				{saved ? "Salvo" : "Salvar"}
+			</button>
+			{place && (
+				<button onClick={() => open({ type: "write", place })}>
+					<Plus />
+					Publicar aqui
+				</button>
+			)}
+			{own && (
+				<>
+					<button onClick={() => open({ type: "edit", post })}>Editar</button>
+					<button
+						disabled={busy}
+						onClick={() =>
+							run(async () => {
+								if (!window.confirm("Excluir esta publicação e suas fotos?"))
+									return;
+								await api("post/" + id, undefined, "DELETE");
+								location.hash = "/places/" + post.place.id;
+								changed();
+							})
+						}
+					>
+						Excluir
+					</button>
+				</>
+			)}
+			{place && (
+				<button onClick={() => open({ type: "suggest", place })}>
+					Sugerir correção
+				</button>
+			)}
+			<button onClick={() => open({ type: "review", place, post })}>
+				<Flag />
+				Denunciar
+			</button>
+			{warning}
+		</div>
+	);
+}
+export function Community() {
+	const [state, set] = useState<{ action: Action; mine: Mine }>();
+	const [error, fail] = useState("");
+	function close() {
+		set(undefined);
+		fail("");
+	}
+	useEffect(() => {
+		let revision = 0;
+		function receive(e: Event) {
+			const action = (e as CustomEvent<Action>).detail,
+				n = ++revision;
+			api<Mine>("mine")
+				.then((mine) => {
+					if (n === revision) set({ mine, action });
+				})
+				.catch((e) => {
+					if (!e.message.startsWith("Entre"))
+						fail("Não foi possível abrir a área pessoal.");
+				});
+		}
+		function reset() {
+			revision++;
+			close();
+		}
+		window.addEventListener("community", receive);
+		window.addEventListener("account-change", reset);
+		return () => {
+			window.removeEventListener("community", receive);
+			window.removeEventListener("account-change", reset);
+		};
+	}, []);
+	function go(route: string) {
+		close();
+		changed();
+		location.hash = "/" + route;
+	}
+	return (
+		<>
+			<button
+				className="new-post"
+				aria-label="Publicar"
+				title="Publicar"
+				onClick={() => open({ type: "write" })}
+			>
+				<Plus />
+			</button>
+			<button
+				aria-label="Salvos e contribuições"
+				title="Salvos e contribuições"
+				onClick={() => open({ type: "mine" })}
+			>
+				<Bookmark />
+			</button>
+			{error && (
+				<Dialog close={close} title="Erro">
+					<p className="notice">{error}</p>
+				</Dialog>
+			)}
+			{state && (
+				<Dialog close={close} title="Contribuições">
+					<div className="contribute">
+						{state.action.type === "mine" ? (
+							<Library mine={state.mine} go={go} />
+						) : state.action.type === "review" ||
+							state.action.type === "suggest" ? (
+							<ReviewForm action={state.action} />
+						) : (
+							<Editor action={state.action} go={go} />
+						)}
+					</div>
+				</Dialog>
+			)}
+		</>
+	);
+}
+function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
+	const { busy, run, warning } = useTask();
+	const [tab, choose] = useState("Salvos");
+	const [items, set] = useState(mine);
+	function act(path: string, values: object) {
+		run(async () => {
+			await api(path, values);
+			set(await api("mine"));
+			changed();
+		});
+	}
+	function links(list: Item[], saved = false) {
+		return list.length ? (
+			list.map((x) => (
+				<div className="entry" key={x.kind + x.id}>
+					<button
+						onClick={() =>
+							go((x.kind === "place" ? "places/" : "posts/") + x.id)
+						}
+					>
+						{x.kind === "place" ? <MapPin /> : <Camera />}
+						{x.name}
+					</button>
+					{saved && (
+						<button
+							disabled={busy}
+							aria-label={"Remover " + x.name + " dos salvos"}
+							onClick={() =>
+								act("save", { target: x.id, kind: x.kind, save: false })
+							}
+						>
+							<X />
+						</button>
+					)}
+				</div>
+			))
+		) : (
+			<p>Nenhum item por enquanto.</p>
+		);
+	}
+	return (
+		<>
+			<h2>Minha área</h2>
+			<div className="actions">
+				{[
+					"Salvos",
+					"Publicações",
+					"Sugestões",
+					...(mine.moderator ? ["Moderação"] : []),
+				].map((t) => (
+					<button key={t} aria-pressed={tab === t} onClick={() => choose(t)}>
+						{t}
+					</button>
+				))}
+			</div>
+			{warning}
+			{tab === "Salvos" && (
+				<>
+					<h3>Lugares</h3>
+					{links(
+						items.saved.filter((x) => x.kind === "place"),
+						true,
+					)}
+					<h3>Publicações</h3>
+					{links(
+						items.saved.filter((x) => x.kind === "post"),
+						true,
+					)}
+				</>
+			)}
+			{tab === "Publicações" && links(items.posts)}
+			{tab === "Sugestões" &&
+				(items.suggestions.length ? (
+					items.suggestions.map((x) => (
+						<p key={x.id}>
+							{x.name} ·{" "}
+							{x.outcome === "approve" ? (
+								<button onClick={() => go("places/" + x.target)}>
+									Aprovada · Ver lugar
+								</button>
+							) : x.outcome ? (
+								"Encerrada"
+							) : (
+								"Aguardando revisão"
+							)}
+						</p>
+					))
+				) : (
+					<p>Você ainda não enviou sugestões.</p>
+				))}
+			{tab === "Moderação" &&
+				(items.reviews.length ? (
+					items.reviews.map((r) => (
+						<section key={r.id}>
+							<h3>{r.payload ? "Sugestão" : "Denúncia"}</h3>
+							{r.payload && (
+								<p>
+									{r.payload.name}, {r.payload.context} ·{" "}
+									{categories[r.payload.category]} · {r.payload.lat},{" "}
+									{r.payload.lon}
+								</p>
+							)}
+							<p>{r.reason}</p>
+							<div className="actions">
+								{r.kind !== "proposal" && (
+									<button
+										onClick={() =>
+											go((r.kind === "post" ? "posts/" : "places/") + r.target)
+										}
+									>
+										Ver conteúdo
+									</button>
+								)}
+								{(r.payload
+									? ["approve", "dismiss"]
+									: r.kind === "post"
+										? ["hide", "remove", "dismiss"]
+										: ["hide", "dismiss"]
+								).map((a) => (
+									<button
+										disabled={busy}
+										key={a}
+										onClick={() => {
+											if (
+												a !== "remove" ||
+												confirm("Remover as fotografias desta publicação?")
+											)
+												act("moderate", { id: r.id, action: a });
+										}}
+									>
+										{
+											(
+												{
+													approve: "Aprovar",
+													hide: "Ocultar",
+													remove: "Remover",
+													dismiss: "Arquivar",
+												} as Record<string, string>
+											)[a]
+										}
+									</button>
+								))}
+							</div>
+						</section>
+					))
+				) : (
+					<p>Fila vazia.</p>
+				))}
+		</>
+	);
+}
+
+function Pin({ place }: { place?: Place }) {
+	const ref = useRef<HTMLDivElement>(null);
+	const [lat, y] = useState(place?.latitude.toString() ?? ""),
+		[lon, x] = useState(place?.longitude.toString() ?? "");
+	useEffect(() => {
+		const map = L.map(ref.current!, { attributionControl: false }).setView(
+			place ? [place.latitude, place.longitude] : [-22.94, -43.19],
+			place ? 15 : 11,
+		);
+		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+			maxZoom: 18,
+		}).addTo(map);
+		let point: L.CircleMarker | undefined;
+		function mark(a: number, b: number) {
+			point?.remove();
+			point = L.circleMarker([a, b], {
+				color: "#06735c",
+				fillOpacity: 0.8,
+			}).addTo(map);
+		}
+		if (place) mark(place.latitude, place.longitude);
+		map.on("click", (e) => {
+			const p = e.latlng.wrap();
+			y(p.lat.toFixed(6));
+			x(p.lng.toFixed(6));
+			mark(p.lat, p.lng);
+		});
+		return () => {
+			map.remove();
+		};
+	}, [place]);
+	return (
+		<>
+			<div
+				className="picker"
+				ref={ref}
+				role="region"
+				aria-label="Clique no mapa ou informe coordenadas"
+			/>
+			<small>
+				© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> ·
+				Selecione o ponto público ou informe as coordenadas.
+			</small>
+			<div className="coords">
+				<label>
+					Latitude
+					<input
+						required
+						name="lat"
+						type="number"
+						step="any"
+						min="-90"
+						max="90"
+						value={lat}
+						onChange={(e) => y(e.target.value)}
+					/>
+				</label>
+				<label>
+					Longitude
+					<input
+						name="lon"
+						required
+						type="number"
+						step="any"
+						min="-180"
+						max="179.999999"
+						value={lon}
+						onChange={(e) => x(e.target.value)}
+					/>
+				</label>
+			</div>
+		</>
+	);
+}
+function ReviewForm({ action }: { action: Action }) {
+	const { busy, run, warning } = useTask();
+	const [done, finish] = useState(false);
+	const { place, post } = action;
+	const suggestion = action.type === "suggest";
+	function submit(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const values = Object.fromEntries(new FormData(e.currentTarget));
+		run(async () => {
+			await api("review", {
+				...values,
+				kind: suggestion
+					? place
+						? "correction"
+						: "proposal"
+					: post
+						? "post"
+						: "place",
+				target: post?.id ?? place?.id,
+				lat: Number(values.lat),
+				lon: Number(values.lon),
+			});
+			finish(true);
+		});
+	}
+	if (done)
+		return (
+			<p role="status">
+				<Check /> Enviado para revisão.{" "}
+				{suggestion ? "Acompanhe em Minha área → Sugestões." : ""}
+			</p>
+		);
+	return (
+		<form onSubmit={submit}>
+			<h2>
+				{suggestion
+					? place
+						? "Sugerir correção"
+						: "Sugerir lugar"
+					: "Denunciar conteúdo"}
+			</h2>
+			{suggestion && (
+				<>
+					<label>
+						Nome do lugar
+						<input
+							name="name"
+							required
+							maxLength={180}
+							defaultValue={place?.name}
+						/>
+					</label>
+					<label>
+						Cidade, região ou país
+						<input name="context" required defaultValue={place?.context} />
+					</label>
+					<label>
+						Categoria
+						<select name="category" defaultValue={place?.categories[0]}>
+							{Object.entries(categories).map(([key, name]) => (
+								<option value={key} key={key}>
+									{name}
+								</option>
+							))}
+						</select>
+					</label>
+					<Pin place={place} />
+					<small>
+						Não indique residências ou áreas sensíveis. Moderadores revisam a
+						ficha antes de torná-la pública.
+					</small>
+				</>
+			)}
+			<label>
+				{suggestion ? "Justificativa" : "Motivo da denúncia"}
+				<textarea name="reason" maxLength={1000} required />
+			</label>
+			{warning}
+			<button className="primary" disabled={busy}>
+				Enviar para revisão
+			</button>
+		</form>
+	);
+}
+type Pick = Photo & { file?: File };
+function Editor({ action, go }: { action: Action; go: (s: string) => void }) {
+	const { post } = action;
+	const [place, choose] = useState<PickPlace | undefined>(
+		post?.place ?? action.place,
+	);
+	const [suggest, propose] = useState(false);
+	const [matches, list] = useState<Result[]>([]);
+	const [photos, set] = useState<Pick[]>(post?.photos ?? []);
+	const [preview, review] = useState(false);
+	const [name, search] = useState("");
+	const { busy, run, warning } = useTask();
+	const urls = useRef<string[]>([]);
+	useEffect(
+		() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)),
+		[],
+	);
+	useEffect(() => {
+		const a = new AbortController();
+		const timer = setTimeout(() => {
+			if (!name.trim()) {
+				list([]);
+				return;
+			}
+			request<{ items: Result[] }>(
+				"search?q=" + encodeURIComponent(name),
+				a.signal,
+			)
+				.then((r) => {
+					if (!a.signal.aborted)
+						list(r.items.filter((i) => i.kind === "place"));
+				})
+				.catch(() => {
+					if (!a.signal.aborted) list([]);
+				});
+		}, 220);
+		return () => {
+			clearTimeout(timer);
+			a.abort();
+		};
+	}, [name]);
+	if (suggest)
+		return (
+			<>
+				<button onClick={() => propose(false)}>
+					<ArrowLeft /> Buscar lugar
+				</button>
+				<ReviewForm action={{ type: "suggest" }} />
+			</>
+		);
+	if (!place)
+		return (
+			<>
+				<h2>Onde foi a experiência?</h2>
+				<label>
+					Buscar lugar
+					<input
+						value={name}
+						onChange={(e) => search(e.target.value)}
+						placeholder="Digite o nome do lugar"
+					/>
+				</label>
+				{matches.map((p) => (
+					<button className="entry" key={p.id} onClick={() => choose(p)}>
+						{p.name} · {p.context}
+					</button>
+				))}
+				<button className="primary" onClick={() => propose(true)}>
+					Sugerir lugar novo
+				</button>
+			</>
+		);
+	const selected = place;
+	function submit(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		if (!photos.length) return;
+		if (!preview) {
+			review(true);
+			e.currentTarget.closest("dialog")?.scrollTo(0, 0);
+			return;
+		}
+		const form = new FormData(e.currentTarget);
+		form.set("place", selected.id);
+		if (post) form.set("id", post.id);
+		form.set(
+			"order",
+			JSON.stringify(
+				photos.map((p) => ({ alt: p.alt, url: p.file ? undefined : p.url })),
+			),
+		);
+		for (const p of photos) if (p.file) form.append("photos", p.file);
+		run(async () => {
+			const result = await api<{ id: string }>("post", form);
+			go("posts/" + result.id);
+		});
+	}
+	function move(i: number, delta: number) {
+		const copy = [...photos];
+		const [item] = copy.splice(i, 1);
+		copy.splice(i + delta, 0, item);
+		set(copy);
+	}
+	return (
+		<form onSubmit={submit}>
+			<h2>
+				{preview
+					? "Conferir publicação"
+					: post
+						? "Editar publicação"
+						: "Nova publicação"}
+			</h2>
+			<strong>
+				{place.name} · {place.context}
+			</strong>
+			<small>
+				Ponto público · {place.latitude}, {place.longitude}
+			</small>
+			{!post && !preview && (
+				<button type="button" onClick={() => choose(undefined)}>
+					Trocar lugar
+				</button>
+			)}
+			<div className="pics">
+				{photos.map((p, i) => (
+					<div key={p.url}>
+						<img src={p.url} alt={p.alt || "Foto " + (i + 1)} />
+						<small>{i === 0 ? "Capa" : "Foto " + (i + 1)}</small>
+						{!preview && (
+							<>
+								<input
+									aria-label={"Descrição da foto " + (i + 1)}
+									placeholder="Descrição da foto"
+									maxLength={200}
+									value={p.alt}
+									onChange={(e) =>
+										set(
+											photos.map((v, j) =>
+												i === j ? { ...v, alt: e.target.value } : v,
+											),
+										)
+									}
+								/>
+								<div className="actions">
+									<button
+										type="button"
+										disabled={!i}
+										aria-label="Mover para trás"
+										onClick={() => move(i, -1)}
+									>
+										<ArrowLeft />
+									</button>
+									<button
+										type="button"
+										disabled={i === photos.length - 1}
+										aria-label="Mover para frente"
+										onClick={() => move(i, 1)}
+									>
+										<ArrowRight />
+									</button>
+									<button
+										type="button"
+										aria-label="Retirar foto"
+										onClick={() => set(photos.filter((_, j) => j !== i))}
+									>
+										<Trash2 />
+									</button>
+								</div>
+							</>
+						)}
+					</div>
+				))}
+			</div>
+			{!preview && (
+				<label>
+					Fotografias ({photos.length}/10)
+					<input
+						type="file"
+						accept="image/jpeg,image/png,image/webp"
+						multiple
+						disabled={photos.length >= 10}
+						onChange={(e) => {
+							const files = Array.from(e.target.files ?? []);
+							e.target.value = "";
+							if (
+								files.length + photos.length > 10 ||
+								files.some((f) => f.size > 5242880)
+							) {
+								alert("Escolha até dez fotos, cada uma com até 5 MiB.");
+								return;
+							}
+							set([
+								...photos,
+								...files.map((file) => {
+									const url = URL.createObjectURL(file);
+									urls.current.push(url);
+									return { file, url, alt: "" };
+								}),
+							]);
+						}}
+					/>
+					<small>JPEG, PNG ou WebP · até 5 MiB e 32 MP por foto.</small>
+				</label>
+			)}
+			<label>
+				Título
+				<input
+					readOnly={preview}
+					name="title"
+					maxLength={160}
+					defaultValue={post?.title ?? ""}
+				/>
+			</label>
+			<label>
+				Relato
+				<textarea
+					readOnly={preview}
+					name="body"
+					maxLength={4000}
+					defaultValue={post?.body ?? ""}
+				/>
+			</label>
+			<label>
+				Data da experiência
+				<input
+					readOnly={preview}
+					name="date"
+					placeholder="AAAA, AAAA-MM ou AAAA-MM-DD"
+					defaultValue={post?.experienceDate ?? ""}
+					pattern="[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?"
+				/>
+			</label>
+			{preview && (
+				<>
+					<label className="rights">
+						<input type="checkbox" value="true" name="confirm" required />
+						Tenho autorização para publicar essas fotos. Elas retratam uma
+						experiência real, sem imagens geradas ou alterações que deturpem a
+						cena.
+					</label>
+					<small>
+						Qualquer pessoa poderá ver seu perfil, o lugar e as fotos. Confira
+						se rostos e placas podem ser divulgados.
+					</small>
+					<button type="button" disabled={busy} onClick={() => review(false)}>
+						Voltar à edição
+					</button>
+				</>
+			)}
+			{warning}
+			<button className="primary" disabled={busy || !photos.length}>
+				{busy
+					? "Enviando…"
+					: preview
+						? post
+							? "Salvar alterações"
+							: "Publicar experiência"
+						: "Conferir publicação"}
+			</button>
+		</form>
+	);
+}
+type PickPlace = {
+	id: string;
+	name: string;
+	context: string;
+	latitude: number;
+	longitude: number;
+};

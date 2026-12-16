@@ -1,0 +1,163 @@
+import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+async function explore(page: Page) {
+	await page.goto("/");
+	await expect(page.getByText("21 lugares nesta área")).toBeAttached();
+}
+async function audit(page: Page) {
+	const results = await new AxeBuilder({ page })
+		.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+		.analyze();
+	expect(results.violations.map((v) => [v.id, v.nodes[0].target])).toEqual([]);
+}
+test("desktop, filter, keyboard, credit and focus return", async ({ page }) => {
+	await explore(page);
+	await audit(page);
+	await page.getByRole("button", { name: "Categorias" }).click();
+	await page.getByRole("button", { name: "Praias" }).click();
+	await expect(page.locator(".card")).toHaveCount(1);
+	const beach = page.locator(".card");
+	await beach.focus();
+	await page.keyboard.press("Enter");
+	await expect(page.locator("dialog h2")).toHaveText("Praia de Copacabana");
+	await expect(page.locator("dialog .credit")).toContainText("bisonlux");
+	await audit(page);
+	await page.keyboard.press("Escape");
+	await expect(beach).toBeFocused();
+	await page.getByRole("button", { name: "Lista", exact: true }).click();
+	await expect(page.locator(".cards")).toHaveClass(/list/);
+});
+test("Rio search and zoom preserve the map while opening a place", async ({
+	page,
+}) => {
+	await explore(page);
+	await page.keyboard.press("/");
+	const search = page.getByRole("combobox");
+	await expect(search).toBeFocused();
+	await search.fill("Rio de Janeiro");
+	await expect(page.getByRole("option").first()).toContainText(
+		"Rio de Janeiro",
+	);
+	await search.press("ArrowDown");
+	await search.press("Enter");
+	await expect(page.locator(".card")).toHaveCount(4);
+	await page.getByRole("button", { name: "Aproximar" }).click();
+	await expect(page.locator(".summary")).not.toContainText("Carregando");
+	await page.locator(".card").first().click();
+	await expect(page.getByRole("dialog").locator("h2")).toBeVisible();
+	await page.getByRole("button", { name: "Ver no mapa" }).click();
+	await expect(page.locator("dialog")).toHaveCount(0);
+	await page.getByRole("button", { name: "Mundo", exact: true }).click();
+	await expect(page.locator(".card")).toHaveCount(21);
+});
+test("mobile map, group, gallery and scroll restoration", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 820 });
+	await explore(page);
+	await audit(page);
+	await page
+		.locator('.pin-holder[data-cell]:not([data-cell=""])')
+		.first()
+		.click();
+	await expect(page.locator("h1")).toHaveText("Neste grupo");
+	await page.getByText("Toda a área").click();
+	await expect(page.locator(".card")).toHaveCount(21);
+	await page.locator(".scroll").evaluate((e) => (e.scrollTop = 450));
+	const scroll = await page.locator(".scroll").evaluate((e) => e.scrollTop);
+	await page.getByText("Ver mapa", { exact: true }).click();
+	await page.getByText("Galeria", { exact: true }).click();
+	expect(await page.locator(".scroll").evaluate((e) => e.scrollTop)).toBe(
+		scroll,
+	);
+	await audit(page);
+});
+test("direct URL, failed request and retry", async ({ page }) => {
+	await page.goto("/#/places/amanha");
+	await expect(page.locator("dialog h2")).toHaveText("Museu do Amanhã");
+	await page.keyboard.press("Escape");
+	await page.route(
+		"**/api/exploration/map?*",
+		(route) => route.fulfill({ status: 500, body: "{}" }),
+		{ times: 1 },
+	);
+	await page.reload();
+	await page.getByRole("button", { name: "Tentar novamente" }).click();
+	await expect(page.locator(".card")).toHaveCount(21);
+});
+test("delayed results cannot replace a later filter", async ({ page }) => {
+	await explore(page);
+	await page.route(
+		"**/api/exploration/gallery?*categoryId=nature*",
+		async (route) => {
+			const response = await route.fetch();
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			await route.fulfill({ response });
+		},
+	);
+	await page.getByRole("button", { name: "Categorias" }).click();
+	const slow = page.waitForRequest(/gallery.*categoryId=nature/);
+	await page.getByRole("button", { name: "Natureza" }).click();
+	await slow;
+	await page.getByRole("button", { name: "Natureza" }).click();
+	await page.getByRole("button", { name: "Praias" }).click();
+	await expect(page.locator(".card")).toHaveCount(1);
+	await page.waitForTimeout(700);
+	await expect(page.locator(".card")).toHaveCount(1);
+});
+test("public post with a partial date, photos and a link back to its place", async ({
+	page,
+}) => {
+	await page.route("**/api/posts/fixture", (route) =>
+		route.fulfill({
+			json: {
+				id: "fixture",
+				username: "teste",
+				title: "Visita de teste",
+				body: null,
+				experienceDate: "2026-09",
+				publishedAt: "2026-12-04T12:00:00Z",
+				photos: [
+					{ url: "/mark.svg", alt: "Primeira imagem de teste" },
+					{ url: "/mark.svg", alt: "Segunda imagem de teste" },
+				],
+				place: {
+					id: "amanha",
+					name: "Museu do Amanhã",
+					context: "Rio de Janeiro",
+					latitude: -22.894,
+					longitude: -43.179,
+				},
+			},
+		}),
+	);
+	await page.goto("/#/posts/fixture");
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("Experiência em 2026-09");
+	await dialog.getByRole("button", { name: "Próxima foto" }).click();
+	await expect(dialog.getByAltText("Segunda imagem de teste")).toBeVisible();
+	await dialog.getByText("Museu do Amanhã").click();
+	await expect(dialog.locator("h2")).toHaveText("Museu do Amanhã");
+});
+test("empty result is distinct from a transport error", async ({ page }) => {
+	await explore(page);
+	await page.getByRole("button", { name: "Categorias" }).click();
+	await page.getByRole("button", { name: "Cafés" }).click();
+	await expect(page.getByText("Nenhum lugar nesta área")).toBeVisible();
+	await page.getByText("Limpar filtro").click();
+	await expect(page.locator(".card")).toHaveCount(21);
+});
+test("busca sem acentos combina nome e cidade a 390 px", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await explore(page);
+	const input = page.getByRole("combobox");
+	await input.fill("amanha rio");
+	const match = page.getByRole("option", { name: /Museu do Amanhã/ });
+	await expect(match).toContainText("Lugar · Rio de Janeiro");
+	await input.press("ArrowUp");
+	await expect(match).toHaveAttribute("aria-selected", "true");
+	await input.press("Escape");
+	await expect(input).toHaveAttribute("aria-expanded", "false");
+	await input.press("ArrowDown");
+	await input.press("Enter");
+	await expect(page.locator("dialog h2")).toHaveText("Museu do Amanhã");
+});

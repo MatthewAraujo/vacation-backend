@@ -1,0 +1,33 @@
+{ west: -48, east: -38, pg: 121, prisma: 121 }
+Sort  (cost=267.26..267.51 rows=99 width=4) (actual time=0.059..0.065 rows=121 loops=1)
+  Sort Key: id
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=17
+  ->  Bitmap Heap Scan on sample  (cost=5.05..263.98 rows=99 width=4) (actual time=0.038..0.052 rows=121 loops=1)
+        Recheck Cond: (point && '0103000020E6100000010000000500000000000000000048C000000000000039C000000000000048C00000000000002EC000000000000043C00000000000002EC000000000000043C000000000000039C000000000000048C000000000000039C0'::geometry)
+        Heap Blocks: exact=11
+        Buffers: shared hit=17
+        ->  Bitmap Index Scan on sample_geo  (cost=0.00..5.02 rows=99 width=0) (actual time=0.033..0.033 rows=121 loops=1)
+              Index Cond: (point && '0103000020E6100000010000000500000000000000000048C000000000000039C000000000000048C00000000000002EC000000000000043C00000000000002EC000000000000043C000000000000039C000000000000048C000000000000039C0'::geometry)
+              Buffers: shared hit=6
+Planning Time: 0.073 ms
+Execution Time: 0.080 ms
+{ west: 175, east: -175, pg: 121, prisma: 121 }
+Sort  (cost=219.36..219.54 rows=74 width=4) (actual time=0.066..0.071 rows=121 loops=1)
+  Sort Key: id
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=31
+  ->  Bitmap Heap Scan on sample  (cost=9.16..217.06 rows=74 width=4) (actual time=0.046..0.060 rows=121 loops=1)
+        Recheck Cond: ((point && '0103000020E610000001000000050000000000000000E0654000000000000039C00000000000E065400000000000002EC000000000008066400000000000002EC0000000000080664000000000000039C00000000000E0654000000000000039C0'::geometry) OR (point && '0103000020E6100000010000000500000000000000008066C000000000000039C000000000008066C00000000000002EC00000000000E065C00000000000002EC00000000000E065C000000000000039C000000000008066C000000000000039C0'::geometry))
+        Heap Blocks: exact=22
+        Buffers: shared hit=31
+        ->  BitmapOr  (cost=9.16..9.16 rows=74 width=0) (actual time=0.041..0.041 rows=0 loops=1)
+              Buffers: shared hit=9
+              ->  Bitmap Index Scan on sample_geo  (cost=0.00..4.56 rows=37 width=0) (actual time=0.023..0.023 rows=55 loops=1)
+                    Index Cond: (point && '0103000020E610000001000000050000000000000000E0654000000000000039C00000000000E065400000000000002EC000000000008066400000000000002EC0000000000080664000000000000039C00000000000E0654000000000000039C0'::geometry)
+                    Buffers: shared hit=5
+              ->  Bitmap Index Scan on sample_geo  (cost=0.00..4.57 rows=38 width=0) (actual time=0.017..0.017 rows=66 loops=1)
+                    Index Cond: (point && '0103000020E6100000010000000500000000000000008066C000000000000039C000000000008066C00000000000002EC00000000000E065C00000000000002EC00000000000E065C000000000000039C000000000008066C000000000000039C0'::geometry)
+                    Buffers: shared hit=4
+Planning Time: 0.091 ms
+Execution Time: 0.093 ms

@@ -1,0 +1,74 @@
+import { confirmAndLogin } from "./confirmation";
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+test("local contributor publishes, reorders, saves, edits, reports and deletes", async ({
+	page,
+}) => {
+	const name = "dev" + randomUUID().slice(0, 8),
+		password = randomUUID();
+	await page.goto("/");
+	await page.getByRole("button", { name: "Publicar", exact: true }).click();
+	await page.getByText("Criar conta com e-mail").click();
+	await page
+		.getByLabel("E-mail", { exact: true })
+		.fill(name + "@example.invalid");
+	await page.getByLabel("Identificador público").fill(name);
+	await page.getByLabel("Data de nascimento").fill("1990-06-05");
+	await page.getByRole("checkbox").check();
+	await page.getByLabel("Senha", { exact: true }).fill(password);
+	await page.getByRole("button", { name: "Criar conta", exact: true }).click();
+
+	await confirmAndLogin(page, name + "@example.invalid", password);
+	await page.getByText("@" + name, { exact: true }).click();
+	await page.getByText("Salvar perfil").click();
+	await expect(page.getByText("Perfil salvo.")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Publicar", exact: true }).click();
+	await page.getByLabel("Buscar lugar").fill("Copacabana");
+	await page.locator(".entry").first().click();
+	const file = "../api/db/archive/photos/copacabana.jpg";
+	await page.locator("input[type=file]").setInputFiles([file, file]);
+	await page.getByLabel("Descrição da foto 2").fill("Vista da praia");
+	await page.getByLabel("Mover para trás").last().click();
+	await page.getByLabel("Título").fill(name);
+	await page.getByLabel("Data da experiência").fill("2025-09");
+	async function publish(label: string) {
+		await page.getByRole("button", { name: "Conferir publicação" }).click();
+		await page.getByRole("checkbox").check();
+		await page.getByRole("button", { name: label }).click();
+	}
+	await publish("Publicar experiência");
+	await expect(page.locator("dialog h2")).toHaveText(name);
+	const image = page.locator("dialog .slider img");
+	await expect(image).toHaveAttribute("alt", "Vista da praia");
+	const url = await image.getAttribute("src");
+	expect((await page.request.get(url!)).status()).toBe(200);
+	await page.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: "Salvo", exact: true }),
+	).toBeVisible();
+	await page.getByText("Editar", { exact: true }).click();
+	await page.getByLabel("Relato").fill("Um dia na praia");
+	await publish("Salvar alterações");
+	await expect(page.getByText("Um dia na praia")).toBeVisible();
+	await page.getByRole("button", { name: "Denunciar" }).click();
+	await page.getByLabel("Motivo da denúncia").fill("Teste de revisão");
+	await page.getByText("Enviar para revisão").click();
+	await expect(
+		page.getByText("Enviado para revisão.", { exact: false }),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
+	page.on("dialog", (d) => d.accept());
+	await page.getByRole("button", { name: "Excluir", exact: true }).click();
+	await expect(page.locator("dialog h2")).toHaveText("Praia de Copacabana");
+	expect((await page.request.get(url!)).status()).toBe(404);
+	await page.keyboard.press("Escape");
+	await page.getByText("@" + name, { exact: true }).click();
+	await page.getByText("Excluir conta", { exact: true }).click();
+	await page.getByLabel("Senha atual", { exact: false }).fill(password);
+	await page.getByLabel("Digite EXCLUIR", { exact: false }).fill("EXCLUIR");
+	await page.getByRole("button", { name: "Excluir conta" }).click();
+	await expect(
+		page.getByRole("button", { name: "Entrar", exact: true }),
+	).toBeVisible();
+});

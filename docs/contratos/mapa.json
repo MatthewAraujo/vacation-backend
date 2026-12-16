@@ -1,0 +1,25 @@
+{
+  "markers": [
+    {
+      "kind": "community",
+      "placeId": "demo-01",
+      "latitude": -22.913,
+      "longitude": -43.179,
+      "publicPostCount": 4
+    },
+    {
+      "kind": "archive",
+      "placeId": "demo-02",
+      "latitude": -22.921,
+      "longitude": -43.195
+    },
+    {
+      "kind": "cluster",
+      "latitude": -22.93,
+      "longitude": -43.17,
+      "publicPostCount": 3,
+      "archivePlaceCount": 2,
+      "cell": "3:2"
+    }
+  ]
+}
