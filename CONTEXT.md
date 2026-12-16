@@ -28,4 +28,4 @@ Etapa 2 validada no Aurora em 16/12/2026: integração em PostGIS e 13 cenários
 
 Pela Especificação 0.2, a etapa 3 é o Mapa: mapa base, agrupamento e busca de países e cidades. A busca pública faz parte dela. Matthew decidiu manter Leaflet com tiles do OpenStreetMap até a abertura ao público ([ADR 005](docs/adr/005-mapa-base.md)). A fonte dos tiles fica em web/src/basemap.ts.
 
-A soma dos grupos confere em teste de integração. Com 100 mil publicações, o p95 do mapa foi de 576 ms, acima dos 300 ms exigidos. A correção é guardar por lugar a contagem e a capa, e aguarda decisão sobre o atraso aceitável. Ver [etapa 3](docs/tasks/mapa/README.md).
+A soma dos grupos confere em teste de integração. Matthew decidiu atualizar o resumo do mapa na hora: a migração 006 guarda por lugar a contagem e a capa, mantidas por gatilhos. Com 100 mil publicações, o p95 do mapa caiu de 576 ms para 82 ms. Ver [etapa 3](docs/tasks/mapa/README.md).

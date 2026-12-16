@@ -1,6 +1,6 @@
 # Trabalho atual
 
-[Etapa 3 · Mapa](docs/tasks/mapa/README.md) · Soma dos grupos atendida; desempenho com 100 mil publicações reprovado, aguarda decisão
+[Etapa 3 · Mapa](docs/tasks/mapa/README.md) · Critérios atendidos; limite de 60 lugares e tamanho da página aguardam decisão
 
 [Busca pública](docs/tasks/busca/README.md) · Parte da etapa 3, validada
 

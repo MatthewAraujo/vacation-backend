@@ -1,6 +1,6 @@
 # Etapa 3 · Mapa
 
-16 de dezembro de 2026 · Critério 1 atendido, critério 2 reprovado
+16 de dezembro de 2026 · Critérios 1 e 2 atendidos
 
 Pela [Especificação 0.2](https://claude.ai/artifact/L7Gmo1b9o8XJLbKe5RQY2d), a etapa 3 entrega mapa base, agrupamento e busca de países e cidades. Ela fica pronta quando a soma dos grupos é igual ao total da região e 95% das consultas respondem em menos de 300 ms com 100 mil publicações.
 
@@ -18,19 +18,25 @@ O teste passou em PostGIS descartável. Ao alterar de propósito a contagem do a
 
 ## Critério 2 · Tempo com 100 mil publicações
 
-`pnpm bench:map` em api/ carrega 20 mil lugares (16 mil no Rio) e 100.002 publicações públicas. Mede 400 janelas de tela de 1440 × 900 px: 75% no Rio, entre os zooms 10 e 16, e 25% no mundo, entre 0 e 5. Um quarto delas usa filtro de categoria. Banco limitado a 1 CPU e 768 MiB.
+`pnpm bench:map` em api/ carrega 20 mil lugares (16 mil no Rio) e 100.002 publicações públicas. Mede 400 janelas de tela de 1440 × 900 px: 75% no Rio, entre os zooms 10 e 16, e 25% no mundo, entre 0 e 5. Um quarto delas usa filtro de categoria. Banco limitado a 1 CPU e 768 MiB. O script falha se o p95 do mapa passar de 300 ms.
 
 | Consulta | p50 | p95 | Máximo |
 |---|---:|---:|---:|
-| Mapa | 64 ms | 576 ms | 785 ms |
-| Lista | 68 ms | 603 ms | 628 ms |
+| Mapa, antes | 64 ms | 576 ms | 785 ms |
+| Mapa, depois | 14 ms | 82 ms | 105 ms |
+| Lista, depois | 14 ms | 97 ms | 203 ms |
 
-O p95 do mapa passa de 300 ms. Do zoom 13 em diante, ele fica abaixo de 90 ms. Com o Rio inteiro na tela (zooms 10 e 11) ou o mundo (zooms 0 a 2), passa de 500 ms. A soma dos grupos do mundo conferiu com 100.002 publicações.
+A soma dos grupos do mundo conferiu com as 100.002 publicações.
 
-A causa está na view discovery. Para cada lugar da janela, ela conta as publicações públicas e escolhe a capa na hora, passando pela visibilidade do autor e pelas fotos. Com 16 mil lugares, a consulta lê cerca de 930 mil páginas do cache.
+### O que mudou
+
+- **Resumo por lugar ([migração 006](../../../api/db/migrations/006_place_summary.sql)).** A view discovery recalculava, para cada lugar da janela, a contagem de publicações públicas e a capa. Com o Rio inteiro na tela eram 16 mil cálculos. Agora a tabela place_summary guarda os dois valores. Gatilhos em publicações, fotos e contas a atualizam na mesma transação da mudança, como Matthew decidiu em 16/12/2026. Uma trava por lugar, dividida em 256 faixas, garante que duas publicações simultâneas no mesmo lugar sejam contadas.
+- **Filtro de categoria.** O SQL tinha "sem filtro OU tem a categoria". Com o resumo, essa forma levou o planejador a comparar cada lugar com todos os resumos, com consultas de 2 s no mundo filtrado. Cada caso agora tem o próprio SQL.
+
+### Atualização na hora
+
+[api/test/integration/summary.spec.ts](../../../api/test/integration/summary.spec.ts) confere, logo após cada mudança, o mapa e a lista: publicar, ocultar, remover fotos, trocar a capa, reordenar fotos, mover publicação de lugar, pedir e cancelar exclusão de conta e duas publicações simultâneas no mesmo lugar. Depois de cada caso, o resumo inteiro é comparado com o cálculo direto da view public_post. Sem a trava, o teste de publicações simultâneas falha.
 
 ## Pendente
 
-Guardar por lugar a contagem de publicações públicas e a capa, em vez de recalcular a cada consulta. A forma depende de quanto atraso é aceitável entre uma mudança e o mapa: gatilhos mantêm o resumo exato, e uma view materializada atualizada periodicamente é mais simples, mas atrasa. Aguarda decisão de Matthew.
-
-Também diverge da especificação o limite de 60 lugares abaixo do qual cada lugar vira um marcador. Hoje o agrupamento é sempre por célula de cerca de 64 px. A lista carrega 24 itens por vez no lugar de 20.
+Diverge da especificação o limite de 60 lugares abaixo do qual cada lugar vira um marcador. Hoje o agrupamento é sempre por célula de cerca de 64 px. A lista carrega 24 itens por vez no lugar de 20. Aguarda decisão de Matthew.

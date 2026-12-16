@@ -12,6 +12,13 @@ export function spatial({ viewport, zoom, categoryId }: MapQuery) {
 	// Keep grid resolution finite at extreme zoom; points in one cell remain accessible.
 	const size = 90 / 2 ** Math.min(zoom, 30);
 	const args = [w, s, e, n, categoryId ?? null, size, span];
+	// Um OR entre "sem filtro" e "tem a categoria" faz o planejador errar a estimativa
+	// e comparar cada lugar com todos os resumos. Cada caso recebe o próprio SQL.
+	const category =
+		categoryId === undefined
+			? "AND $5::text IS NULL"
+			: `AND EXISTS (SELECT 1 FROM vacation.place_category
+ WHERE place_id=d.id AND category_id=$5)`;
 	const sql = `WITH area AS (
  SELECT d.*,ST_Y(point) lat,ST_X(point) lon,
  ST_X(point)+CASE WHEN ST_X(point)<$1 THEN 360 ELSE 0 END x
@@ -19,8 +26,7 @@ export function spatial({ viewport, zoom, categoryId }: MapQuery) {
  AND ST_Y(point) BETWEEN $2 AND $4
  AND ST_X(point)+CASE WHEN ST_X(point)<$1 THEN 360 ELSE 0 END
  BETWEEN $1 AND CASE WHEN $1>$3 THEN $3+360 ELSE $3 END
- AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM vacation.place_category
- WHERE place_id=d.id AND category_id=$5))
+ ${category}
  ), cells AS (
  SELECT *,floor((x-$1)/$6::float8)::bigint || ':' ||
  floor((lat-$2)/$6::float8)::bigint AS cell,

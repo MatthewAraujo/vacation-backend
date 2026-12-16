@@ -43,7 +43,7 @@ pnpm demo
 
 A demonstração usa banco PostGIS efêmero, sem porta de banco publicada. Requer Docker local em Linux. Em outro terminal, execute `curl 'http://127.0.0.1:3261/search?q=Rio'`. As [cinco rotas públicas](docs/contratos/mapa.md) usam o catálogo de acervo na demonstração e dados sintéticos nos testes. O servidor HTTP escuta em 127.0.0.1 e aceita PORT. Interromper a demonstração encerra o banco temporário. A carga é exclusiva para o teste isolado.
 
-Para desenvolver com banco previamente preparado, configure VACATION_DATABASE_URL no ambiente local e use `pnpm dev`. Aplique as migrações [001](api/db/migrations/001_read.sql), [002](api/db/migrations/002_identity.sql) e [003](api/db/migrations/003_community.sql) nessa ordem em banco novo de desenvolvimento, cada uma em transação própria. Sem configuração de banco, GET /health funciona e a leitura retorna 503. Nunca aponte os testes para bancos de uso real.
+Para desenvolver com banco previamente preparado, configure VACATION_DATABASE_URL no ambiente local e use `pnpm dev`. Aplique as migrações de [api/db/migrations](api/db/migrations/), de 001 a 006, nessa ordem em banco novo de desenvolvimento, cada uma em transação própria. Sem configuração de banco, GET /health funciona e a leitura retorna 503. Nunca aponte os testes para bancos de uso real.
 
 Use `pnpm bench` para a medição isolada. [Resultados e limites](docs/tasks/exploracao/evidencias.md).
 
