@@ -1,6 +1,6 @@
 # Etapa 8 · Conteúdo inicial
 
-16 de dezembro de 2026 · Critérios atendidos. O acompanhamento está no Linear, na milestone "8 · Conteúdo inicial" do projeto Vacation · MVP.
+16 de dezembro de 2026 · Código e testes prontos; o download do acervo real está pendente (o Commons limitou os pedidos). O acompanhamento está no Linear, na milestone "8 · Conteúdo inicial" do projeto Vacation · MVP.
 
 | Critério | Evidência |
 |---|---|
