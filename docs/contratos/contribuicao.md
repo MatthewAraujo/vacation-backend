@@ -4,14 +4,15 @@ Prefixo do navegador `/api/community`. A API recebe `/community`. Fotos visívei
 
 | Operação | Contrato |
 |---|---|
-| GET archive/:id ou photos/:id | Retorna a imagem quando o conteúdo está público. |
-| GET mine | Salvos privados, propostas e dados da conta para a área de contribuição. A fila é restrita à moderação. |
+| GET archive/:id ou photos/:id | Retorna a imagem quando o conteúdo está público. Foto de publicação em lugar pendente ou recusado abre só para o autor, pela sessão. |
+| GET post/:id | O autor lê a própria publicação, inclusive em lugar pendente ou recusado. place.status indica approved, pending ou refused. |
+| GET mine | Salvos privados, propostas e dados da conta para a área de contribuição. Cada publicação traz placeStatus. A fila é restrita à moderação. |
 | POST save | kind igual a place ou post, target e save booleano. |
-| POST post | Multipart com place, confirm igual a true, order em JSON e photos para novas fotos. id indica edição. title até 160 caracteres, body até 4000 e date em AAAA, AAAA-MM ou AAAA-MM-DD são opcionais. |
+| POST post | Multipart com place, confirm igual a true, order em JSON e photos para novas fotos. id indica edição. title até 160 caracteres, body até 4000 e date em AAAA, AAAA-MM ou AAAA-MM-DD são opcionais; período inteiramente no futuro (calendário de Brasília) é recusado. place aceita lugar no ar ou lugar pendente sugerido pelo próprio autor. Na edição, o lugar só muda se o atual foi recusado; senão 409. |
 | DELETE post/:id | Exclusão pelo autor. |
-| POST review | kind igual a place, post, proposal ou correction, reason e target salvo em proposal. Para proposta ou correção incluir name, context, category, lat e lon. |
-| POST moderate | Moderador informa id da revisão e action. approve para proposta ou correção, hide para lugar ou relato, remove para relato ou dismiss para arquivar. |
+| POST review | kind igual a place, post, proposal ou correction, reason e target salvo em proposal. Para proposta ou correção incluir name, context, category, lat e lon. Nome parecido a até 50 m responde 409 com duplicates; confirm igual a true envia mesmo assim. A proposta cria o lugar pendente e o retorna em place. |
+| POST moderate | Moderador informa id da revisão e action. approve para proposta ou correção, hide para lugar ou relato, remove para relato ou dismiss para arquivar. dismiss de uma proposta recusa o lugar pendente. |
 
 order contém de 1 a 10 objetos na ordem de apresentação. Cada item admite alt. Para manter uma foto informar sua url existente. Os demais itens consomem os arquivos enviados em sequência.
 
-[Esquema](../../api/db/migrations/003_community.sql) · [Decisões](../adr/004-contribuicao.md) · [Exemplos executáveis](../../api/test/integration/community.spec.ts)
+[Esquema](../../api/db/migrations/003_community.sql) · [Lugares pendentes](../../api/db/migrations/008_pending_places.sql) · [Decisões](../adr/004-contribuicao.md) · [Exemplos executáveis](../../api/test/integration/community.spec.ts)

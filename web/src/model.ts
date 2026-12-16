@@ -56,7 +56,8 @@ export type Place = Point & {
 export type Post = Summary & {
 	body: string | null;
 	photos: Photo[];
-	place: Pick<Place, "id" | "name" | "context"> & Point;
+	place: Pick<Place, "id" | "name" | "context"> &
+		Point & { status?: "approved" | "pending" | "refused" };
 };
 export type Collection = { items: Card[]; nextOffset: number | null };
 export async function request<T>(

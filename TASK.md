@@ -1,6 +1,10 @@
 # Trabalho atual
 
-[Etapa 4 · Lugares](docs/tasks/lugares/README.md) · Critérios atendidos; praças e duplicados do OSM a decidir
+Acompanhamento no Linear: projeto Vacation · MVP (P-MAT-10).
+
+[Etapa 5 · Publicações](docs/tasks/publicacoes/README.md) · Critérios atendidos, publicação em lugar pendente
+
+[Etapa 4 · Lugares](docs/tasks/lugares/README.md) · Critérios atendidos; praças mantidas
 
 [Etapa 1 · Base](docs/tasks/base/README.md) · Preparação local concluída; publicação adiada (Vercel e Railway)
 

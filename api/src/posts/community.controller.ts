@@ -103,11 +103,25 @@ export class CommunityController {
 	}
 	@Get("photos/:id")
 	@Header("Cache-Control", "private, no-store")
-	async photo(@Param("id") id: string) {
-		const { rows } = await this.db.query(
+	async photo(
+		@Param("id") id: string,
+		@Req() req: { headers: { cookie?: string } },
+	) {
+		const url = `/api/community/photos/${id}`;
+		let { rows } = await this.db.query(
 			"SELECT m.image FROM vacation.media m JOIN vacation.public_post p ON p.id=m.post_id WHERE m.url=$1 AND m.image IS NOT NULL",
-			[`/api/community/photos/${id}`],
+			[url],
 		);
+		// Publicação em lugar pendente ou recusado: só o autor vê as fotos.
+		if (!rows.length && req.headers.cookie) {
+			const uid = await this.identity.session(req.headers.cookie);
+			if (uid)
+				({ rows } = await this.db.query(
+					`SELECT m.image FROM vacation.media m JOIN vacation.post p ON p.id=m.post_id
+ WHERE m.url=$1 AND m.image IS NOT NULL AND p.visible AND p.author_id=$2`,
+					[url, uid],
+				));
+		}
 		if (!rows.length) throw new NotFoundException();
 		return new StreamableFile(rows[0].image, { type: "image/webp" });
 	}
@@ -117,7 +131,8 @@ export class CommunityController {
 	@UseGuards(MemberGuard)
 	async mine(@Req() m: Member) {
 		const posts = await this.db.query(
-			"SELECT p.id,coalesce(p.title,l.name) AS name FROM vacation.post p JOIN vacation.place l ON p.place_id=l.id WHERE author_id=$1 AND p.visible AND l.visible ORDER BY published_at DESC",
+			`SELECT p.id,coalesce(p.title,l.name) AS name,l.status AS "placeStatus" FROM vacation.post p JOIN vacation.place l ON p.place_id=l.id
+ WHERE author_id=$1 AND p.visible AND (l.visible OR l.status<>'approved') ORDER BY published_at DESC`,
 			[m.uid],
 		);
 		const saved = await this.db.query(
@@ -214,21 +229,35 @@ export class CommunityController {
 		const ready: Buffer[] = [];
 		for (const file of files) ready.push(await prepare(file.buffer));
 		return this.transaction(async (c) => {
+			// Lugar no ar, ou lugar pendente sugerido pelo próprio autor (RN-PLC-10).
 			if (
 				!(
-					await c.query("SELECT FROM place WHERE id=$1 AND visible FOR SHARE", [
-						place,
-					])
+					await c.query(
+						"SELECT FROM place WHERE id=$1 AND (visible OR (status='pending' AND suggested_by=$2)) FOR SHARE",
+						[place, m.uid],
+					)
 				).rowCount
 			)
 				throw new NotFoundException();
 			const prior = new Map<string, Buffer>();
 			if (editing) {
-				const changed = await c.query(
-					"UPDATE post SET title=$1,body=$2,experience_date=$3 WHERE id=$4 AND author_id=$5 AND visible AND place_id=$6",
-					[title, body, date, id, m.uid, place],
+				const [current] = (
+					await c.query(
+						`SELECT p.place_id,l.status FROM post p JOIN place l ON l.id=p.place_id
+ WHERE p.id=$1 AND p.author_id=$2 AND p.visible FOR UPDATE OF p`,
+						[id, m.uid],
+					)
+				).rows;
+				if (!current) throw new ForbiddenException();
+				// O lugar só muda quando a sugestão do lugar atual foi recusada (MAT-72).
+				if (current.place_id !== place && current.status !== "refused")
+					throw new ConflictException(
+						"O lugar só pode ser trocado se a sugestão dele for recusada.",
+					);
+				await c.query(
+					"UPDATE post SET title=$1,body=$2,experience_date=$3,place_id=$4 WHERE id=$5",
+					[title, body, date, place, id],
 				);
-				if (!changed.rowCount) throw new ForbiddenException();
 				for (const row of (
 					await c.query(
 						"DELETE FROM media WHERE post_id=$1 RETURNING url,image",
@@ -261,6 +290,24 @@ export class CommunityController {
 			}
 			return { id };
 		});
+	}
+
+	@Get("post/:id")
+	@Header("Cache-Control", "no-store")
+	@UseGuards(MemberGuard)
+	async own(@Req() m: Member, @Param("id") id: string) {
+		const [post] = (
+			await this.db.query(
+				`SELECT p.id,p.title,p.body,u.username,p.experience_date "experienceDate",p.published_at "publishedAt",
+ json_build_object('id',l.id,'name',l.name,'context',l.context,'latitude',ST_Y(l.point),'longitude',ST_X(l.point),'status',l.status) place,
+ ARRAY(SELECT json_build_object('url',url,'alt',alt) FROM vacation.media WHERE post_id=p.id ORDER BY position) photos
+ FROM vacation.post p JOIN vacation.place l ON l.id=p.place_id JOIN vacation.profile_public u ON u.id=p.author_id
+ WHERE p.id=$1 AND p.author_id=$2 AND p.visible`,
+				[value(id, 100), m.uid],
+			)
+		).rows;
+		if (!post) throw new NotFoundException();
+		return post;
 	}
 
 	@Delete("post/:id")
@@ -343,6 +390,36 @@ export class CommunityController {
 				"INSERT INTO review(id,reporter,kind,target,reason,payload) VALUES($1,$2,$3,$4,$5,$6)",
 				[id, m.uid, kind, target, reason, payload],
 			);
+			if (kind === "proposal" && payload) {
+				// O lugar pendente existe desde já: o autor pode publicar nele, só ele vê.
+				await c.query(
+					`INSERT INTO place(id,name,context,point,visible,origin,status,suggested_by)
+ VALUES($1,$2,$3,ST_Point($4,$5,4326),false,'community','pending',$6)`,
+					[
+						target,
+						payload.name,
+						payload.context,
+						payload.lon,
+						payload.lat,
+						m.uid,
+					],
+				);
+				await c.query("INSERT INTO place_category VALUES($1,$2)", [
+					target,
+					payload.category,
+				]);
+				return {
+					id,
+					place: {
+						id: target,
+						name: payload.name,
+						context: payload.context,
+						latitude: payload.lat,
+						longitude: payload.lon,
+						status: "pending",
+					},
+				};
+			}
 			return { id };
 		});
 	}
@@ -363,12 +440,13 @@ export class CommunityController {
 			if (action === "approve" && r.payload) {
 				const { name, context, lat, lon, category } = r.payload;
 				// O aviso de duplicado já foi exibido ao moderador; aprovar é decisão dele.
-				if (r.kind === "proposal")
-					await c.query(
-						"INSERT INTO place(id,name,context,point,visible,origin) VALUES($1,$2,$3,ST_Point($4,$5,4326),true,'community')",
+				if (r.kind === "proposal") {
+					const approved = await c.query(
+						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326),visible=true,status='approved' WHERE id=$1 AND status='pending'",
 						[r.target, name, context, lon, lat],
 					);
-				else {
+					if (!approved.rowCount) throw new NotFoundException();
+				} else {
 					// corrected_at protege a correção de ser desfeita por uma reimportação do OSM.
 					const updated = await c.query(
 						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326),corrected_at=now() WHERE id=$1 AND visible AND xmin::text=$6",
@@ -393,6 +471,12 @@ export class CommunityController {
 			} else if (action === "remove" && r.kind === "post") {
 				await c.query("UPDATE post SET visible=false WHERE id=$1", [r.target]);
 				await c.query("DELETE FROM media WHERE post_id=$1", [r.target]);
+			} else if (action === "dismiss" && r.kind === "proposal") {
+				// Recusado: as publicações nele seguem só para o autor, que escolhe outro lugar.
+				await c.query(
+					"UPDATE place SET status='refused' WHERE id=$1 AND status='pending'",
+					[r.target],
+				);
 			} else if (action !== "dismiss") throw new BadRequestException();
 			await c.query(
 				"UPDATE review SET outcome=$2,decided_at=now() WHERE id=$1",

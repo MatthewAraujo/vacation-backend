@@ -68,7 +68,13 @@ describe.skipIf(!socket)("PostGIS HTTP", () => {
 	}
 	it("seed can run twice and rejects missing references", async () => {
 		expect(
-			(await db.query("select count(*) from vacation.place")).rows[0].count,
+			// Só os lugares da semente: outros testes criam e apagam os seus.
+			(
+				await db.query(
+					"select count(*) from vacation.place where id = any($1)",
+					[["museum", "cafe", "street", "hidden", "east", "west", "line"]],
+				)
+			).rows[0].count,
 		).toBe("7");
 		await expect(
 			db.query("INSERT INTO vacation.media VALUES ('missing',1,'test','alt')"),

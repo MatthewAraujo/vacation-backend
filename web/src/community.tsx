@@ -24,7 +24,13 @@ import {
 } from "./model";
 import "./community.css";
 
-type Item = { kind: "post" | "place"; name: string; id: string };
+type PlaceStatus = "approved" | "pending" | "refused";
+type Item = {
+	kind: "post" | "place";
+	name: string;
+	id: string;
+	placeStatus?: PlaceStatus;
+};
 type Review = {
 	id: string;
 	kind: string;
@@ -286,12 +292,24 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 			list.map((x) => (
 				<div className="entry" key={x.kind + x.id}>
 					<button
+						disabled={busy}
 						onClick={() =>
-							go((x.kind === "place" ? "places/" : "posts/") + x.id)
+							x.placeStatus && x.placeStatus !== "approved"
+								? // Fora do ar: só o autor abre, pelo editor.
+									run(async () =>
+										open({
+											type: "edit",
+											post: await api<Post>("post/" + x.id),
+										}),
+									)
+								: go((x.kind === "place" ? "places/" : "posts/") + x.id)
 						}
 					>
 						{x.kind === "place" ? <MapPin /> : <Camera />}
 						{x.name}
+						{x.placeStatus === "pending" && " · aguardando aprovação do lugar"}
+						{x.placeStatus === "refused" &&
+							" · lugar recusado, escolha outro"}
 					</button>
 					{saved && (
 						<button
@@ -512,7 +530,14 @@ function Pin({ place }: { place?: Place }) {
 		</>
 	);
 }
-function ReviewForm({ action }: { action: Action }) {
+function ReviewForm({
+	action,
+	onPlace,
+}: {
+	action: Action;
+	// No editor: o lugar pendente sugerido já fica escolhido para a publicação.
+	onPlace?: (place: PickPlace) => void;
+}) {
 	const { busy, run, warning } = useTask();
 	const [done, finish] = useState(false);
 	// RN-PLC-11: o aviso de duplicado não bloqueia; quem sugere confere e confirma.
@@ -525,7 +550,7 @@ function ReviewForm({ action }: { action: Action }) {
 		const confirm = duplicates.length > 0;
 		run(async () => {
 			try {
-				await api("review", {
+				const result = await api<{ place?: PickPlace }>("review", {
 					...values,
 					confirm,
 					kind: suggestion
@@ -539,7 +564,8 @@ function ReviewForm({ action }: { action: Action }) {
 					lat: Number(values.lat),
 					lon: Number(values.lon),
 				});
-				finish(true);
+				if (onPlace && result.place) onPlace(result.place);
+				else finish(true);
 			} catch (error) {
 				const found =
 					error instanceof RequestError ? error.data?.duplicates : undefined;
@@ -639,6 +665,7 @@ function Editor({ action, go }: { action: Action; go: (s: string) => void }) {
 	const [photos, set] = useState<Pick[]>(post?.photos ?? []);
 	const [preview, review] = useState(false);
 	const [name, search] = useState("");
+	const [saved, waiting] = useState(false);
 	const { busy, run, warning } = useTask();
 	const urls = useRef<string[]>([]);
 	useEffect(
@@ -669,13 +696,26 @@ function Editor({ action, go }: { action: Action; go: (s: string) => void }) {
 			a.abort();
 		};
 	}, [name]);
+	if (saved)
+		return (
+			<p role="status">
+				<Check /> Publicação guardada. Só você a vê até um moderador aprovar o
+				lugar. Acompanhe em Minha área → Publicações.
+			</p>
+		);
 	if (suggest)
 		return (
 			<>
 				<button onClick={() => propose(false)}>
 					<ArrowLeft /> Buscar lugar
 				</button>
-				<ReviewForm action={{ type: "suggest" }} />
+				<ReviewForm
+					action={{ type: "suggest" }}
+					onPlace={(p) => {
+						choose(p);
+						propose(false);
+					}}
+				/>
 			</>
 		);
 	if (!place)
@@ -721,7 +761,9 @@ function Editor({ action, go }: { action: Action; go: (s: string) => void }) {
 		for (const p of photos) if (p.file) form.append("photos", p.file);
 		run(async () => {
 			const result = await api<{ id: string }>("post", form);
-			go("posts/" + result.id);
+			// Lugar ainda não aprovado: a publicação não abre para o público.
+			if (selected.status === "pending") waiting(true);
+			else go("posts/" + result.id);
 		});
 	}
 	function move(i: number, delta: number) {
@@ -745,7 +787,18 @@ function Editor({ action, go }: { action: Action; go: (s: string) => void }) {
 			<small>
 				Ponto público · {place.latitude}, {place.longitude}
 			</small>
-			{!post && !preview && (
+			{place.status === "pending" && (
+				<p role="note">
+					Lugar aguardando aprovação. Só você verá esta publicação até lá.
+				</p>
+			)}
+			{place.status === "refused" && (
+				<p role="alert">
+					A sugestão deste lugar foi recusada. Escolha outro lugar para
+					publicar.
+				</p>
+			)}
+			{(!post || post.place.status === "refused") && !preview && (
 				<button type="button" onClick={() => choose(undefined)}>
 					Trocar lugar
 				</button>
@@ -895,4 +948,5 @@ type PickPlace = {
 	context: string;
 	latitude: number;
 	longitude: number;
+	status?: PlaceStatus;
 };

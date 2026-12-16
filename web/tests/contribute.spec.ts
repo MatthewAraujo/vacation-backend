@@ -76,7 +76,22 @@ test("local contributor publishes, reorders, saves, edits, reports and deletes",
 	const duplicate = page.getByRole("alert").filter({ hasText: "nome parecido" });
 	await expect(duplicate).toContainText("Praia de Copacabana");
 	await page.getByRole("button", { name: "Enviar mesmo assim" }).click();
-	await expect(page.getByText("Enviado para revisão.", { exact: false })).toBeVisible();
+	// MAT-72: o lugar pendente fica escolhido e só o autor vê a publicação nele.
+	await expect(page.getByText("Lugar aguardando aprovação.")).toBeVisible();
+	await page.locator("input[type=file]").setInputFiles([file]);
+	await page.getByLabel("Título").fill(name + " pendente");
+	await publish("Publicar experiência");
+	await expect(page.getByText("Publicação guardada.", { exact: false })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Salvos e contribuições" }).click();
+	await page.getByRole("button", { name: "Publicações", exact: true }).click();
+	const waiting = page.getByRole("button", {
+		name: name + " pendente · aguardando aprovação do lugar",
+	});
+	await expect(waiting).toBeVisible();
+	await waiting.click();
+	await expect(page.getByText("Lugar aguardando aprovação.")).toBeVisible();
+	await expect(page.locator("dialog .pics img")).toHaveCount(1);
 	await page.keyboard.press("Escape");
 	await page.getByText("@" + name, { exact: true }).click();
 	await page.getByText("Excluir conta", { exact: true }).click();
