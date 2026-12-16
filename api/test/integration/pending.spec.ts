@@ -165,11 +165,13 @@ describe.skipIf(!socket)("Publicação em lugar pendente", () => {
 
 		// O autor vê a publicação, as fotos e o estado do lugar.
 		const mineAuthor = await mine(author);
-		expect(mineAuthor.posts).toContainEqual({
-			id: created.id,
-			name: "Pendente teste",
-			placeStatus: "pending",
-		});
+		expect(mineAuthor.posts).toContainEqual(
+			expect.objectContaining({
+				id: created.id,
+				name: "Pendente teste",
+				placeStatus: "pending",
+			}),
+		);
 		const view = await own(author, created.id);
 		expect(view.status).toBe(200);
 		const body = await view.json();

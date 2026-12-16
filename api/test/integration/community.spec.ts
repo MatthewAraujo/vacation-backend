@@ -176,7 +176,14 @@ it.skipIf(!process.env.VACATION_SOCKET)(
 				})
 			).json();
 			expect(
-				(await action(b, "moderate", { id: issue.id, action: "hide" })).ok,
+				// Etapa 7: publicação se remove com a regra descumprida.
+				(
+					await action(b, "moderate", {
+						id: issue.id,
+						action: "remove",
+						rule: "spam",
+					})
+				).ok,
 			).toBe(true);
 			expect((await fetch(url)).status).toBe(404);
 			expect((await action(a, "post", form(id))).status).toBe(403);

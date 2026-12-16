@@ -1028,3 +1028,12 @@ dialog::backdrop {
 	font-size: 12px;
 	color: var(--muted);
 }
+
+/* Etapa 7: controles do moderador na página do lugar. */
+.moderator-note {
+	flex-basis: 100%;
+	display: grid;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--muted);
+}

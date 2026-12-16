@@ -166,11 +166,13 @@ async function importPlaces(client, rows, { force = false } = {}) {
  ON CONFLICT (osm_id) DO UPDATE SET
   name=CASE WHEN l.corrected_at IS NULL THEN excluded.name ELSE l.name END,
   context=CASE WHEN l.corrected_at IS NULL THEN excluded.context ELSE l.context END,
-  point=CASE WHEN l.corrected_at IS NULL THEN excluded.point ELSE l.point END,
-  visible=l.visible OR l.osm_missing_at IS NOT NULL,
+  -- Área sensível: o ponto público é a célula; o exato não vem do OSM de novo.
+  point=CASE WHEN l.corrected_at IS NULL AND NOT l.sensitive THEN excluded.point ELSE l.point END,
+  -- Lugar unido a outro continua fora do ar.
+  visible=(l.visible OR l.osm_missing_at IS NOT NULL) AND l.merged_into IS NULL,
   osm_missing_at=NULL
  WHERE (l.corrected_at IS NULL AND (l.name,l.context)<>(excluded.name,excluded.context))
-  OR (l.corrected_at IS NULL AND NOT ST_Equals(l.point,excluded.point))
+  OR (l.corrected_at IS NULL AND NOT l.sensitive AND NOT ST_Equals(l.point,excluded.point))
   OR l.osm_missing_at IS NOT NULL
  RETURNING (xmax=0) AS inserted
 ), gone AS (

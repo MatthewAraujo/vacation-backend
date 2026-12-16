@@ -30,6 +30,8 @@ type Item = {
 	name: string;
 	id: string;
 	placeStatus?: PlaceStatus;
+	// RN-MOD-09: publicação removida, só para o autor, com a regra descumprida.
+	removed?: Rule | null;
 	// Salvos: o lugar do item, para o mapa dos salvos.
 	placeId?: string;
 	placeName?: string;
@@ -49,6 +51,29 @@ type Review = {
 		category: string;
 		duplicates?: Duplicate[];
 	};
+	// Denúncia de lugar: lugares parecidos por perto, para unir.
+	similar?: Duplicate[] | null;
+};
+type Rule = { title: string; description: string };
+// Decisão registrada, que qualquer moderador pode desfazer.
+type Decision = {
+	id: string;
+	kind: "post" | "place";
+	action: string;
+	name: string;
+	rule: string | null;
+	moderator: string | null;
+	createdAt: string;
+	undoneAt: string | null;
+};
+const decisionNames: Record<string, string> = {
+	approve: "Aprovada",
+	remove: "Removida",
+	hide: "Ocultado",
+	merge: "Unido",
+	dismiss: "Arquivada",
+	sensitive: "Marcado como área sensível",
+	unsensitive: "Área sensível desmarcada",
 };
 type Duplicate = { id: string; name: string; context: string; pending: boolean };
 class RequestError extends Error {
@@ -64,6 +89,8 @@ type Mine = {
 	saved: Item[];
 	moderator: boolean;
 	reviews: Review[];
+	actions: Decision[];
+	rules: (Rule & { id: string })[];
 	suggestions: {
 		id: string;
 		target: string;
@@ -201,6 +228,49 @@ export function Actions({ post, place }: { post?: Post; place?: Place }) {
 				<Flag />
 				Denunciar
 			</button>
+			{place && mine?.moderator && <Sensitive place={place} />}
+			{warning}
+		</div>
+	);
+}
+// Só moderadores: marcar área sensível e ver o ponto exato (decisão de 16/12/2026).
+function Sensitive({ place }: { place: Place }) {
+	const [info, set] = useState<{
+		sensitive: boolean;
+		exact: { latitude: number; longitude: number } | null;
+	}>();
+	const { busy, run, warning } = useTask();
+	useEffect(() => {
+		api<NonNullable<typeof info>>("place/" + place.id)
+			.then(set)
+			.catch(() => set(undefined));
+	}, [place.id]);
+	if (!info) return null;
+	return (
+		<div className="moderator-note">
+			{info.exact && (
+				<p>
+					Área sensível. Ponto exato, só para moderadores:{" "}
+					{info.exact.latitude}, {info.exact.longitude}
+				</p>
+			)}
+			<button
+				disabled={busy}
+				onClick={() =>
+					run(async () => {
+						await api("sensitive", {
+							place: place.id,
+							sensitive: !info.sensitive,
+						});
+						set(await api("place/" + place.id));
+						changed();
+					})
+				}
+			>
+				{info.sensitive
+					? "Desmarcar área sensível"
+					: "Marcar como área sensível"}
+			</button>
 			{warning}
 		</div>
 	);
@@ -297,7 +367,7 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 			list.map((x) => (
 				<div className="entry" key={x.kind + x.id}>
 					<button
-						disabled={busy}
+						disabled={busy || !!x.removed}
 						onClick={() =>
 							x.placeStatus && x.placeStatus !== "approved"
 								? // Fora do ar: só o autor abre, pelo editor.
@@ -315,6 +385,7 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 						{x.placeStatus === "pending" && " · aguardando aprovação do lugar"}
 						{x.placeStatus === "refused" &&
 							" · lugar recusado, escolha outro"}
+						{x.removed && " · removida: " + x.removed.title}
 					</button>
 					{saved && (
 						<button
@@ -370,7 +441,11 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 					items.suggestions.map((x) => (
 						<p key={x.id}>
 							{x.name} ·{" "}
-							{x.outcome === "approve" ? (
+							{x.outcome === "merge" ? (
+								<button onClick={() => go("places/" + x.target)}>
+									Unida a um lugar existente · Ver lugar
+								</button>
+							) : x.outcome === "approve" ? (
 								<button onClick={() => go("places/" + x.target)}>
 									Aprovada · Ver lugar
 								</button>
@@ -384,11 +459,70 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 				) : (
 					<p>Você ainda não enviou sugestões.</p>
 				))}
-			{tab === "Moderação" &&
-				(items.reviews.length ? (
-					items.reviews.map((r) => (
+			{tab === "Publicações" &&
+				items.posts.some((x) => x.removed) && (
+					<div role="note">
+						{items.posts
+							.filter((x) => x.removed)
+							.map((x) => (
+								<p key={x.id}>
+									<strong>{x.name} foi removida.</strong> Regra descumprida:{" "}
+									{x.removed!.title}. {x.removed!.description}
+								</p>
+							))}
+					</div>
+				)}
+			{tab === "Moderação" && (
+				<Queue mine={items} busy={busy} act={act} go={go} />
+			)}
+		</>
+	);
+}
+
+// Etapa 7: cada decisão pede a regra quando remove ou oculta, e qualquer
+// moderador desfaz qualquer decisão em "Decisões recentes".
+function Queue({
+	mine,
+	busy,
+	act,
+	go,
+}: {
+	mine: Mine;
+	busy: boolean;
+	act: (path: string, values: object) => void;
+	go: (r: string) => void;
+}) {
+	const [rules, choose] = useState<Record<string, string>>({});
+	const [sensitive, mark] = useState<Record<string, boolean>>({});
+	const label: Record<string, string> = {
+		approve: "Aprovar",
+		hide: "Ocultar",
+		remove: "Remover",
+		dismiss: "Arquivar",
+	};
+	return (
+		<>
+			{mine.reviews.length ? (
+				mine.reviews.map((r) => {
+					const needsRule = r.kind === "post" || r.kind === "place";
+					const merge = (r.payload?.duplicates ?? r.similar ?? []).filter(
+						(d) => !d.pending,
+					);
+					const actions =
+						r.kind === "proposal" || r.kind === "correction"
+							? ["approve", "dismiss"]
+							: r.kind === "post"
+								? ["remove", "dismiss"]
+								: ["hide", "dismiss"];
+					return (
 						<section key={r.id}>
-							<h3>{r.payload ? "Sugestão" : "Denúncia"}</h3>
+							<h3>
+								{r.kind === "proposal"
+									? "Sugestão"
+									: r.kind === "correction"
+										? "Correção"
+										: "Denúncia"}
+							</h3>
 							{r.payload && (
 								<p>
 									{r.payload.name}, {r.payload.context} ·{" "}
@@ -415,6 +549,36 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 								</div>
 							)}
 							<p>{r.reason}</p>
+							{needsRule && (
+								<label>
+									Regra descumprida
+									<select
+										value={rules[r.id] ?? ""}
+										onChange={(e) =>
+											choose({ ...rules, [r.id]: e.target.value })
+										}
+									>
+										<option value="">Escolha a regra</option>
+										{mine.rules.map((x) => (
+											<option key={x.id} value={x.id}>
+												{x.title}
+											</option>
+										))}
+									</select>
+								</label>
+							)}
+							{r.kind === "proposal" && (
+								<label className="check">
+									<input
+										type="checkbox"
+										checked={!!sensitive[r.id]}
+										onChange={(e) =>
+											mark({ ...sensitive, [r.id]: e.target.checked })
+										}
+									/>
+									Aprovar como área sensível
+								</label>
+							)}
 							<div className="actions">
 								{r.kind !== "proposal" && (
 									<button
@@ -425,41 +589,73 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 										Ver conteúdo
 									</button>
 								)}
-								{(r.payload
-									? ["approve", "dismiss"]
-									: r.kind === "post"
-										? ["hide", "remove", "dismiss"]
-										: ["hide", "dismiss"]
-								).map((a) => (
+								{actions.map((a) => (
 									<button
-										disabled={busy}
+										disabled={busy || (a !== "dismiss" && needsRule && !rules[r.id])}
 										key={a}
-										onClick={() => {
-											if (
-												a !== "remove" ||
-												confirm("Remover as fotografias desta publicação?")
-											)
-												act("moderate", { id: r.id, action: a });
-										}}
-									>
-										{
-											(
-												{
-													approve: "Aprovar",
-													hide: "Ocultar",
-													remove: "Remover",
-													dismiss: "Arquivar",
-												} as Record<string, string>
-											)[a]
+										onClick={() =>
+											act("moderate", {
+												id: r.id,
+												action: a,
+												...(needsRule && a !== "dismiss"
+													? { rule: rules[r.id] }
+													: {}),
+												...(a === "approve" && sensitive[r.id]
+													? { sensitive: true }
+													: {}),
+											})
 										}
+									>
+										{a === "dismiss" && r.kind === "proposal"
+											? "Recusar"
+											: label[a]}
 									</button>
 								))}
+								{(r.kind === "proposal" || r.kind === "place") &&
+									merge.map((d) => (
+										<button
+											key={d.id}
+											disabled={busy}
+											onClick={() =>
+												act("moderate", { id: r.id, action: "merge", into: d.id })
+											}
+										>
+											Unir a {d.name}
+										</button>
+									))}
 							</div>
 						</section>
-					))
-				) : (
-					<p>Fila vazia.</p>
-				))}
+					);
+				})
+			) : (
+				<p>Fila vazia.</p>
+			)}
+			<h3>Decisões recentes</h3>
+			{mine.actions.length ? (
+				mine.actions.map((a) => (
+					<div className="entry" key={a.id}>
+						<p>
+							{decisionNames[a.action] ?? a.action}: {a.name}
+							{a.rule ? " · " + a.rule : ""}
+							{a.moderator ? " · @" + a.moderator : ""} ·{" "}
+							{new Date(a.createdAt).toLocaleString("pt-BR")}
+						</p>
+						{a.undoneAt ? (
+							<small>Desfeita</small>
+						) : (
+							<button
+								disabled={busy}
+								aria-label={"Desfazer: " + (decisionNames[a.action] ?? a.action) + " " + a.name}
+								onClick={() => act("undo", { id: a.id })}
+							>
+								Desfazer
+							</button>
+						)}
+					</div>
+				))
+			) : (
+				<p>Nenhuma decisão ainda.</p>
+			)}
 		</>
 	);
 }

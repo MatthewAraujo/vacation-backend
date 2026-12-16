@@ -123,12 +123,14 @@ export class PublicController {
 	}
 
 	@Get("places/:id")
+	@Header("Cache-Control", "no-cache")
 	async place(@Param("id") id: string, @Query() q: Params) {
 		const place = await this.reader.place(text(id), ...page(q), sortParam(q));
 		if (!place) throw new NotFoundException();
 		return place;
 	}
 	@Get("posts/:id")
+	@Header("Cache-Control", "no-cache")
 	async post(@Param("id") id: string) {
 		const post = await this.reader.post(text(id));
 		if (!post) throw new NotFoundException();

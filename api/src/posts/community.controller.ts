@@ -26,6 +26,7 @@ import { FilesInterceptor } from "@nestjs/platform-express";
 import type { PoolClient } from "pg";
 import { IdentityService } from "../identity/identity.service";
 import { checkExperienceDate } from "./experience-date";
+import { decide, markSensitive, undo } from "./moderation";
 import { prepare } from "./photos";
 
 type Member = { uid: string; moderator: boolean };
@@ -131,8 +132,16 @@ export class CommunityController {
 	@UseGuards(MemberGuard)
 	async mine(@Req() m: Member) {
 		const posts = await this.db.query(
-			`SELECT p.id,coalesce(p.title,l.name) AS name,l.status AS "placeStatus" FROM vacation.post p JOIN vacation.place l ON p.place_id=l.id
- WHERE author_id=$1 AND p.visible AND (l.visible OR l.status<>'approved') ORDER BY published_at DESC`,
+			// RN-MOD-09: publicação removida aparece só para o autor, com a regra descumprida.
+			`SELECT p.id,coalesce(p.title,l.name) AS name,l.status AS "placeStatus",
+ CASE WHEN r.title IS NOT NULL THEN json_build_object('title',r.title,'description',r.description) END AS removed
+ FROM vacation.post p JOIN vacation.place l ON p.place_id=l.id
+ LEFT JOIN LATERAL (SELECT ru.title,ru.description FROM vacation.moderation_action a
+  JOIN vacation.rule ru ON ru.id=a.rule
+  WHERE a.kind='post' AND a.target=p.id AND a.action='remove' AND a.undone_at IS NULL
+  ORDER BY a.created_at DESC LIMIT 1) r ON NOT p.visible
+ WHERE author_id=$1 AND (p.visible OR r.title IS NOT NULL)
+  AND (l.visible OR l.status<>'approved') ORDER BY published_at DESC`,
 			[m.uid],
 		);
 		const saved = await this.db.query(
@@ -144,11 +153,31 @@ export class CommunityController {
  WHERE b.user_id=$1 ORDER BY b.created_at DESC`,
 			[m.uid],
 		);
+		// Denúncia de lugar: lugares parecidos por perto, para unir.
 		const reviews = m.moderator
 			? await this.db.query(
-					"SELECT id,kind,target,reason,payload FROM vacation.review WHERE outcome IS NULL ORDER BY created_at LIMIT 100",
+					`SELECT r.id,r.kind,r.target,r.reason,r.payload,
+ CASE WHEN r.kind='place' THEN (SELECT coalesce(json_agg(s),'[]') FROM vacation.place l,
+  vacation.similar_places(l.name,ST_X(coalesce(l.exact_point,l.point)),ST_Y(coalesce(l.exact_point,l.point)),l.id) s
+  WHERE l.id=r.target AND NOT s.pending) END AS similar
+ FROM vacation.review r WHERE r.outcome IS NULL ORDER BY r.created_at LIMIT 100`,
 				)
 			: { rows: [] };
+		const actions = m.moderator
+			? await this.db.query(
+					`SELECT a.id,a.kind,a.target,a.action,ru.title AS rule,a.created_at AS "createdAt",
+ a.undone_at AS "undoneAt",coalesce(p.title,pl.name,l.name,a.target) AS name,u.username AS moderator
+ FROM vacation.moderation_action a LEFT JOIN vacation.rule ru ON ru.id=a.rule
+ LEFT JOIN vacation.post p ON a.kind='post' AND p.id=a.target
+ LEFT JOIN vacation.place pl ON pl.id=p.place_id
+ LEFT JOIN vacation.place l ON a.kind='place' AND l.id=a.target
+ LEFT JOIN vacation.profile_public u ON u.id=a.moderator
+ ORDER BY a.created_at DESC LIMIT 50`,
+				)
+			: { rows: [] };
+		const rules = await this.db.query(
+			"SELECT id,title,description FROM vacation.rule ORDER BY position",
+		);
 		const suggestions = await this.db.query(
 			"SELECT id,kind,target,payload->>'name' AS name,outcome FROM vacation.review WHERE reporter=$1 AND kind IN ('proposal','correction') ORDER BY created_at DESC",
 			[m.uid],
@@ -158,6 +187,8 @@ export class CommunityController {
 			saved: saved.rows,
 			moderator: m.moderator,
 			reviews: reviews.rows,
+			actions: actions.rows,
+			rules: rules.rows,
 			suggestions: suggestions.rows,
 		};
 	}
@@ -430,61 +461,61 @@ export class CommunityController {
 	@UseGuards(MemberGuard)
 	async decide(@Req() m: Member, @Body() data: Input) {
 		if (!m.moderator) throw new ForbiddenException();
-		const action = value(data.action);
-		return this.transaction(async (c) => {
-			const [r] = (
-				await c.query(
-					"SELECT * FROM review WHERE id::text=$1 AND outcome IS NULL FOR UPDATE",
-					[value(data.id)],
-				)
-			).rows;
-			if (!r) throw new NotFoundException();
-			if (action === "approve" && r.payload) {
-				const { name, context, lat, lon, category } = r.payload;
-				// O aviso de duplicado já foi exibido ao moderador; aprovar é decisão dele.
-				if (r.kind === "proposal") {
-					const approved = await c.query(
-						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326),visible=true,status='approved' WHERE id=$1 AND status='pending'",
-						[r.target, name, context, lon, lat],
-					);
-					if (!approved.rowCount) throw new NotFoundException();
-				} else {
-					// corrected_at protege a correção de ser desfeita por uma reimportação do OSM.
-					const updated = await c.query(
-						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326),corrected_at=now() WHERE id=$1 AND visible AND xmin::text=$6",
-						[r.target, name, context, lon, lat, r.payload.version],
-					);
-					if (!updated.rowCount)
-						throw new ConflictException(
-							"O lugar mudou. Solicite outra revisão.",
-						);
-				}
-				await c.query(
-					"INSERT INTO place_category VALUES($1,$2) ON CONFLICT DO NOTHING",
-					[r.target, category],
-				);
-			} else if (action === "hide" && ["post", "place"].includes(r.kind)) {
-				await c.query(
-					r.kind === "post"
-						? "UPDATE post SET visible=false WHERE id=$1"
-						: "UPDATE place SET visible=false WHERE id=$1",
-					[r.target],
-				);
-			} else if (action === "remove" && r.kind === "post") {
-				await c.query("UPDATE post SET visible=false WHERE id=$1", [r.target]);
-				await c.query("DELETE FROM media WHERE post_id=$1", [r.target]);
-			} else if (action === "dismiss" && r.kind === "proposal") {
-				// Recusado: as publicações nele seguem só para o autor, que escolhe outro lugar.
-				await c.query(
-					"UPDATE place SET status='refused' WHERE id=$1 AND status='pending'",
-					[r.target],
-				);
-			} else if (action !== "dismiss") throw new BadRequestException();
-			await c.query(
-				"UPDATE review SET outcome=$2,decided_at=now() WHERE id=$1",
-				[r.id, action],
-			);
-			return { ok: true };
+		const id = value(data.id);
+		const decision = {
+			action: value(data.action, 20),
+			rule: data.rule === undefined ? undefined : value(data.rule, 40),
+			into: data.into === undefined ? undefined : value(data.into, 100),
+			sensitive: data.sensitive === true,
+		};
+		await this.transaction((c) => decide(c, m.uid, id, decision));
+		return { ok: true };
+	}
+
+	// Desfazer qualquer decisão, por qualquer moderador (decisão de 16/12/2026).
+	@Post("undo")
+	@UseGuards(MemberGuard)
+	async undoDecision(@Req() m: Member, @Body() data: Input) {
+		if (!m.moderator) throw new ForbiddenException();
+		const id = value(data.id, 40);
+		await this.transaction((c) => undo(c, m.uid, id));
+		return { ok: true };
+	}
+
+	// Área sensível: o moderador marca e desmarca; o ponto público vira a célula de ~10 km.
+	@Post("sensitive")
+	@UseGuards(MemberGuard)
+	async sensitive(@Req() m: Member, @Body() data: Input) {
+		if (!m.moderator) throw new ForbiddenException();
+		if (typeof data.sensitive !== "boolean") throw new BadRequestException();
+		const place = value(data.place, 100);
+		const on = data.sensitive;
+		await this.transaction(async (c) => {
+			if (
+				!(await c.query("SELECT FROM place WHERE id=$1 AND visible", [place]))
+					.rowCount
+			)
+				throw new NotFoundException();
+			await markSensitive(c, m.uid, place, on);
 		});
+		return { ok: true };
+	}
+
+	// Só moderadores veem o ponto exato de uma área sensível.
+	@Get("place/:id")
+	@Header("Cache-Control", "no-store")
+	@UseGuards(MemberGuard)
+	async placeForModerator(@Req() m: Member, @Param("id") id: string) {
+		if (!m.moderator) throw new ForbiddenException();
+		const [place] = (
+			await this.db.query(
+				`SELECT id,sensitive,status,merged_into AS "mergedInto",
+ CASE WHEN sensitive THEN json_build_object('latitude',ST_Y(exact_point),'longitude',ST_X(exact_point)) END AS exact
+ FROM vacation.place WHERE id=$1`,
+				[value(id, 100)],
+			)
+		).rows;
+		if (!place) throw new NotFoundException();
+		return place;
 	}
 }
