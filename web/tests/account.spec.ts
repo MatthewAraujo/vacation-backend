@@ -52,7 +52,7 @@ test("mobile sign-in can be dismissed without losing exploration", async ({
 	await page.setViewportSize({ width: 375, height: 740 });
 	await page.goto("/");
 	await page.getByText("Galeria", { exact: true }).click();
-	await expect(page.locator(".card")).toHaveCount(21);
+	await expect(page.locator(".card")).toHaveCount(20);
 	await page.getByRole("button", { name: "Entrar" }).click();
 	await expect(page.getByRole("dialog")).toBeVisible();
 	const results = await new AxeBuilder({ page })

@@ -17,12 +17,15 @@ async function run() {
 		const map = `/exploration/map?${query}`;
 		const gallery = `/exploration/gallery?${query}`;
 		const before = await get(map);
-		const cluster = before.markers[0];
-		assert.equal(cluster.publicPostCount, 2);
-		assert.equal(cluster.archivePlaceCount, 1);
-		const { items } = await get(
-			`${gallery}&cell=${encodeURIComponent(cluster.cell)}`,
+		// Até 60 lugares, cada um é um marcador (Especificação 0.2).
+		assert.deepEqual(
+			before.markers.map((m) => [m.kind, m.placeId, m.publicPostCount]),
+			[
+				["archive", "cafe", undefined],
+				["community", "museum", 2],
+			],
 		);
+		const { items } = await get(gallery);
 		const museum = items.find((item) => item.kind === "community");
 		const filtered = await get(`${gallery}&categoryId=cafes`);
 		assert.equal(filtered.items.length, 1);

@@ -70,20 +70,17 @@ describe.skipIf(!socket)("PostGIS HTTP", () => {
 			db.query("INSERT INTO vacation.media VALUES ('missing',1,'test','alt')"),
 		).rejects.toMatchObject({ code: "23503" });
 	});
-	it("counts posts separately from archive places and drills down by cell", async () => {
+	it("counts posts separately from archive places, one marker each up to 60 places", async () => {
 		const q = `${rio}&zoom=5`;
 		const { markers } = await get(map + q);
-		expect(markers).toHaveLength(1);
-		expect(markers[0]).toMatchObject({
-			kind: "cluster",
-			publicPostCount: 2,
-			archivePlaceCount: 1,
-		});
-		const detail = await get(`${gallery + q}&cell=${markers[0].cell}`);
-		expect(detail.items).toHaveLength(2);
-		expect(
-			detail.items.map((i: { placeId: string }) => i.placeId).sort(),
-		).toEqual(["cafe", "museum"]);
+		expect(markers).toEqual([
+			expect.objectContaining({ kind: "archive", placeId: "cafe" }),
+			expect.objectContaining({
+				kind: "community",
+				placeId: "museum",
+				publicPostCount: 2,
+			}),
+		]);
 	});
 	it("filters category before aggregation and excludes protected or empty places", async () => {
 		const q = `${rio}&zoom=14`;
@@ -189,8 +186,10 @@ describe.skipIf(!socket)("PostGIS HTTP", () => {
  `);
 		const q = "west=-43.225&south=-22.951&east=-43.165&north=-22.891&zoom=5";
 		try {
+			// Dois lugares: cada um é um marcador, com 1 e 120 publicações.
 			expect((await get(map + q)).markers).toMatchObject([
-				{ publicPostCount: 121, archivePlaceCount: 0 },
+				{ placeId: "cafe", publicPostCount: 1 },
+				{ placeId: "museum", publicPostCount: 120 },
 			]);
 			const list = await get(gallery + q);
 			expect(
@@ -231,10 +230,11 @@ describe.skipIf(!socket)("PostGIS HTTP", () => {
 			"UPDATE vacation.place SET point=(SELECT point FROM vacation.place WHERE id='museum') WHERE id='cafe'",
 		);
 		const { markers } = await get(map + q);
-		expect(markers).toHaveLength(1);
-		expect(
-			(await get(`${gallery + q}&cell=${markers[0].cell}`)).items,
-		).toHaveLength(2);
+		expect(markers.map((m: { placeId: string }) => m.placeId)).toEqual([
+			"cafe",
+			"museum",
+		]);
+		expect((await get(gallery + q)).items).toHaveLength(2);
 		await db.query("UPDATE vacation.post SET visible=false WHERE id='new'");
 		await get("/posts/new", 404);
 		expect(

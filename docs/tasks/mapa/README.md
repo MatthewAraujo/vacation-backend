@@ -37,6 +37,13 @@ A soma dos grupos do mundo conferiu com as 100.002 publicações.
 
 [api/test/integration/summary.spec.ts](../../../api/test/integration/summary.spec.ts) confere, logo após cada mudança, o mapa e a lista: publicar, ocultar, remover fotos, trocar a capa, reordenar fotos, mover publicação de lugar, pedir e cancelar exclusão de conta e duas publicações simultâneas no mesmo lugar. Depois de cada caso, o resumo inteiro é comparado com o cálculo direto da view public_post. Sem a trava, o teste de publicações simultâneas falha.
 
-## Pendente
+## Agrupamento e lista
 
-Diverge da especificação o limite de 60 lugares abaixo do qual cada lugar vira um marcador. Hoje o agrupamento é sempre por célula de cerca de 64 px. A lista carrega 24 itens por vez no lugar de 20. Aguarda decisão de Matthew.
+Matthew decidiu seguir a especificação em 16/12/2026.
+
+- Até 60 lugares na região, depois de filtros e visibilidade, cada lugar volta como marcador próprio. Acima disso, os lugares são agrupados em células de 60 px. [grouping.spec.ts](../../../api/test/integration/grouping.spec.ts) cobre 60 contra 61 lugares, lugares ocultos e filtrados fora da conta e a lista de cada grupo. Um teste de domínio confere a célula de 60 px em vários zooms.
+- A lista carrega 20 lugares por vez. Na demonstração, com 21 lugares, a primeira página mostra 20 e o botão Carregar mais traz o último.
+- Como a demonstração fica abaixo de 60 lugares, o mapa dela não mostra grupos. O cenário de navegador do grupo usa uma resposta simulada do mapa.
+- Lugares no mesmo ponto, numa região com até 60 lugares, viram marcadores sobrepostos. A galeria continua listando todos.
+
+Com as duas mudanças, `pnpm bench:map` mediu p95 de 87 ms no mapa e 99 ms na lista.

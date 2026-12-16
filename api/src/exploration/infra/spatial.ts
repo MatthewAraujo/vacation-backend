@@ -1,5 +1,10 @@
 import type { MapQuery } from "../application/map-reader";
 
+// Especificação 0.2: até 60 lugares na região, cada um volta como marcador.
+// Acima disso, os lugares voltam agrupados em células de 60 px.
+export const MARKER_LIMIT = 60;
+export const CELL_PX = 60;
+
 // Canonical longitudes use [-180,180). Include -180 on a window ending at +180.
 export function spatial({ viewport, zoom, categoryId }: MapQuery) {
 	const { longitude: w, latitude: s } = viewport.southwest;
@@ -9,8 +14,9 @@ export function spatial({ viewport, zoom, categoryId }: MapQuery) {
 	const area = wrap
 		? "(point && ST_MakeEnvelope($1,$2,180,$4,4326) OR point && ST_MakeEnvelope(-180,$2,$3,$4,4326))"
 		: "(point && ST_MakeEnvelope($1,$2,$3,$4,4326) OR ($3=180 AND point && ST_MakeEnvelope(-180,$2,-180,$4,4326)))";
-	// Keep grid resolution finite at extreme zoom; points in one cell remain accessible.
-	const size = 90 / 2 ** Math.min(zoom, 30);
+	// Especificação 0.2: células de 60 px em tiles de 256 px (360° / 256 px por pixel no zoom 0).
+	// O zoom é limitado a 30 para a grade continuar finita.
+	const size = (CELL_PX * 360) / 256 / 2 ** Math.min(zoom, 30);
 	const args = [w, s, e, n, categoryId ?? null, size, span];
 	// Um OR entre "sem filtro" e "tem a categoria" faz o planejador errar a estimativa
 	// e comparar cada lugar com todos os resumos. Cada caso recebe o próprio SQL.
@@ -38,11 +44,13 @@ export function spatial({ viewport, zoom, categoryId }: MapQuery) {
 }
 
 export const groups = `
-SELECT cell,count(*)::int places,sum(posts)::int posts,
+SELECT min(cell) cell,count(*)::int places,sum(posts)::int posts,
  count(*) FILTER (WHERE kind='archive')::int archives,
  min(id) id,avg(lat) latitude,
  avg(x)-CASE WHEN avg(x)>=180 THEN 360 ELSE 0 END longitude
-FROM cells GROUP BY cell ORDER BY cell`;
+FROM (SELECT *,count(*) OVER () AS total FROM cells) c
+GROUP BY CASE WHEN total>${MARKER_LIMIT} THEN cell ELSE id END
+ORDER BY min(cell),min(id)`;
 
 export const cards = `
 SELECT id AS "placeId",name,context,kind,lat latitude,lon longitude,

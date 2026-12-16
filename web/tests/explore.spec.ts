@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function explore(page: Page) {
 	await page.goto("/");
-	await expect(page.getByText("21 lugares nesta área")).toBeAttached();
+	await expect(page.getByText("20+ lugares nesta área")).toBeAttached();
 }
 async function audit(page: Page) {
 	const results = await new AxeBuilder({ page })
@@ -49,9 +49,36 @@ test("Rio search and zoom preserve the map while opening a place", async ({
 	await page.getByRole("button", { name: "Ver no mapa" }).click();
 	await expect(page.locator("dialog")).toHaveCount(0);
 	await page.getByRole("button", { name: "Mundo", exact: true }).click();
-	await expect(page.locator(".card")).toHaveCount(21);
+	await expect(page.locator(".card")).toHaveCount(20);
 });
 test("mobile map, group, gallery and scroll restoration", async ({ page }) => {
+	// A demonstração tem 21 lugares, abaixo do limite de 60, e o servidor não agrupa.
+	// O agrupamento da API está em api/test/integration/grouping.spec.ts. Aqui o mapa
+	// recebe um grupo simulado para exercitar a navegação do grupo na interface.
+	await page.route("**/api/exploration/map?*", async (route) => {
+		const response = await route.fetch();
+		const { markers } = await response.json();
+		const [a, b, ...rest] = markers;
+		await route.fulfill({
+			response,
+			json: {
+				markers: [
+					{
+						kind: "cluster",
+						cell: "0:0",
+						latitude: a.latitude,
+						longitude: a.longitude,
+						publicPostCount: (a.publicPostCount ?? 0) + (b.publicPostCount ?? 0),
+						archivePlaceCount: [a, b].filter((m) => m.kind === "archive").length,
+					},
+					...rest,
+				],
+			},
+		});
+	});
+	await page.route(/\/api\/exploration\/gallery\?.*cell=/, (route) =>
+		route.continue({ url: route.request().url().replace(/&cell=[^&]*/, "") }),
+	);
 	await page.setViewportSize({ width: 390, height: 820 });
 	await explore(page);
 	await audit(page);
@@ -61,7 +88,11 @@ test("mobile map, group, gallery and scroll restoration", async ({ page }) => {
 		.click();
 	await expect(page.locator("h1")).toHaveText("Neste grupo");
 	await page.getByText("Toda a área").click();
+	await expect(page.locator(".card")).toHaveCount(20);
+	// A lista carrega 20 lugares por vez (Especificação 0.2).
+	await page.getByRole("button", { name: "Carregar mais" }).click();
 	await expect(page.locator(".card")).toHaveCount(21);
+	await expect(page.getByText("21 lugares nesta área")).toBeAttached();
 	await page.locator(".scroll").evaluate((e) => (e.scrollTop = 450));
 	const scroll = await page.locator(".scroll").evaluate((e) => e.scrollTop);
 	await page.getByText("Ver mapa", { exact: true }).click();
@@ -82,7 +113,7 @@ test("direct URL, failed request and retry", async ({ page }) => {
 	);
 	await page.reload();
 	await page.getByRole("button", { name: "Tentar novamente" }).click();
-	await expect(page.locator(".card")).toHaveCount(21);
+	await expect(page.locator(".card")).toHaveCount(20);
 });
 test("delayed results cannot replace a later filter", async ({ page }) => {
 	await explore(page);
@@ -144,7 +175,7 @@ test("empty result is distinct from a transport error", async ({ page }) => {
 	await page.getByRole("button", { name: "Cafés" }).click();
 	await expect(page.getByText("Nenhum lugar nesta área")).toBeVisible();
 	await page.getByText("Limpar filtro").click();
-	await expect(page.locator(".card")).toHaveCount(21);
+	await expect(page.locator(".card")).toHaveCount(20);
 });
 test("busca sem acentos combina nome e cidade a 390 px", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });

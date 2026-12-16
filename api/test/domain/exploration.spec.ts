@@ -6,6 +6,11 @@ import type {
 	MapReader,
 	Marker,
 } from "../../src/exploration/application/map-reader";
+import {
+	CELL_PX,
+	MARKER_LIMIT,
+	spatial,
+} from "../../src/exploration/infra/spatial";
 
 const bounds = { west: -180, south: -90, east: 180, north: 90 };
 describe("Viewport", () => {
@@ -92,5 +97,16 @@ describe("ExploreMap", () => {
 			}),
 		).rejects.toThrow(RangeError);
 		expect(readPublicMarkers).not.toHaveBeenCalled();
+	});
+});
+
+describe("Célula de agrupamento", () => {
+	it("mede 60 px em tiles de 256 px em qualquer zoom", () => {
+		expect([CELL_PX, MARKER_LIMIT]).toEqual([60, 60]);
+		for (const zoom of [0, 5, 10, 16]) {
+			const { args } = spatial({ viewport: new Viewport(bounds), zoom });
+			const degreesPerPixel = 360 / 256 / 2 ** zoom;
+			expect((args[5] as number) / degreesPerPixel).toBeCloseTo(60, 9);
+		}
 	});
 });

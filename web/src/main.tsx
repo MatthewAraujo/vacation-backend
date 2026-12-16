@@ -343,7 +343,7 @@ function App() {
 						a.signal,
 					),
 					request<Collection>(
-						"exploration/gallery?" + query(view, category, cell) + "&limit=24",
+						"exploration/gallery?" + query(view, category, cell) + "&limit=20",
 						a.signal,
 					),
 				])
@@ -379,7 +379,7 @@ function App() {
 			const page = await request<Collection>(
 				"exploration/gallery?" +
 					query(view, category, cell) +
-					"&limit=24&offset=" +
+					"&limit=20&offset=" +
 					data.nextOffset,
 				a.signal,
 			);
