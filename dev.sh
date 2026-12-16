@@ -9,6 +9,8 @@ export VACATION_WEB_ORIGIN="http://127.0.0.1:${VACATION_PORT:-5261}"
 cd api
 bash scripts/db-test.sh bash -ec '
  node db/setup.cjs catalog
+ # Lugares do OpenStreetMap, se já baixados com pnpm osm:fetch.
+ if [[ -f db/osm/rio.json ]]; then node db/osm-import.cjs; fi
  PORT=$VACATION_API_PORT node dist/main.js &
  api_pid=$!
  node dist/identity/worker.js &
