@@ -18,7 +18,7 @@ Não abrir o Aurora à internet: ele guarda acesso à produção do trabalho de 
 - Na Vercel, encaminhar `/api/*` e as páginas de conta para a Railway (rewrites no vercel.json). O navegador vê um site só: os cookies de sessão seguem próprios do site e os formulários continuam funcionando sem JavaScript. Chamar a API em outro domínio quebraria a sessão em navegadores que bloqueiam cookies de terceiros.
 - Confirmar o PostgreSQL com PostGIS na Railway.
 - O limite de tentativas usa o endereço do socket. Atrás da Vercel e da Railway, passar a usar o IP do cabeçalho repassado pelos proxies, aceitando só o deles.
-- Backup: em vez do comando forçado por SSH, o Aurora roda `pg_dump` pela conexão TLS do banco com um usuário só de leitura. A conferência e a retenção de 30 dias continuam iguais ([ops/backup](../../ops/backup/README.md)).
+- Backup: definir onde guardar as cópias, fora da Railway, com retenção de 30 dias e restauração conferida. Uma versão buscada pelo Aurora existiu no commit 6d5b4cb e foi removida por não ter uso antes da publicação.
 - Registro de acesso de 6 meses (Marco Civil): Vercel e Railway guardam registros por pouco tempo. Enviar para armazenamento próprio.
 - Fotos: hoje ficam no banco e são enviadas pela API. Rever junto com a etapa 5, por causa do limite de tamanho das requisições e do custo de armazenamento do banco.
 - Os critérios da etapa 1 (backup restaurado em outra máquina e tempo medido a partir do Rio) ficam para essa fase.

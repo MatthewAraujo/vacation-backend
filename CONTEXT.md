@@ -32,6 +32,6 @@ A soma dos grupos confere em teste de integração. Matthew decidiu atualizar o 
 
 ## Etapa 1 · 16 de dezembro de 2026
 
-Matthew decidiu guardar o backup no Aurora, sem R2 por enquanto. Os dumps ficam em /srv/aurora/backups/vacation, fora do restic do Aurora, com 30 dias de retenção. CI, imagem da API e do worker e scripts de backup estão prontos e testados localmente. Falta contratar o servidor e instalar a chave de backup, ambos com OK de Matthew. Ver [etapa 1](docs/tasks/base/README.md).
+CI e imagem da API e do worker estão prontos e testados localmente. A rotina de backup para o Aurora foi feita e depois removida: sem servidor nem dados reais, não tinha utilidade, e na Railway ela muda de forma. Ver [etapa 1](docs/tasks/base/README.md).
 
 Em 16/12/2026 Matthew decidiu construir o app antes de publicar. Depois, a web vai para a Vercel e a API para a Railway ([ADR 006](docs/adr/006-hospedagem.md)). O Aurora não deve ser aberto à internet.

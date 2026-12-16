@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   api:
-    name: API, banco, imagem e backup
+    name: API, banco e imagem
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -34,7 +34,6 @@ jobs:
       - run: pnpm test
       - run: pnpm test:integration
       - run: pnpm bench:map
-      - run: pnpm test:backup
       - run: pnpm test:image
 
   web:

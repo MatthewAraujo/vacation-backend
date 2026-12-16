@@ -11,7 +11,6 @@
 		"check": "tsc --noEmit && biome check src test scripts db",
 		"test:integration": "pnpm build && bash scripts/db-test.sh bash scripts/integration.sh",
 		"test:accounts": "pnpm test:integration && bash scripts/db-test.sh bash scripts/browser-test.sh",
-		"test:backup": "bash scripts/db-test.sh bash scripts/backup-test.sh",
 		"test:image": "docker build -t vacation-api:local . && bash scripts/db-test.sh bash scripts/image-test.sh",
 		"demo": "pnpm build && bash scripts/db-test.sh bash scripts/demo.sh",
 		"bench": "pnpm build && bash scripts/db-test.sh bash scripts/bench.sh",
