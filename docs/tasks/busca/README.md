@@ -1,4 +1,4 @@
-# Busca pública · Em andamento
+# Busca pública · Parte da [etapa 3](../mapa/README.md)
 
 [Escopo provisório](../../PRD-busca.md) · [Contrato](../../contratos/mapa.md)
 

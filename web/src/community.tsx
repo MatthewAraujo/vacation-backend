@@ -12,6 +12,7 @@ import {
 	Camera,
 } from "lucide-react";
 import L from "leaflet";
+import { basemap } from "./basemap";
 import { Dialog } from "./details";
 import {
 	categories,
@@ -419,9 +420,7 @@ function Pin({ place }: { place?: Place }) {
 			place ? [place.latitude, place.longitude] : [-22.94, -43.19],
 			place ? 15 : 11,
 		);
-		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-			maxZoom: 18,
-		}).addTo(map);
+		L.tileLayer(basemap.url, { maxZoom: basemap.maxZoom }).addTo(map);
 		let point: L.CircleMarker | undefined;
 		function mark(a: number, b: number) {
 			point?.remove();
@@ -450,7 +449,7 @@ function Pin({ place }: { place?: Place }) {
 				aria-label="Clique no mapa ou informe coordenadas"
 			/>
 			<small>
-				© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> ·
+				© <a href={basemap.credit.href}>{basemap.credit.label}</a> ·
 				Selecione o ponto público ou informe as coordenadas.
 			</small>
 			<div className="coords">

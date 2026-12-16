@@ -12,7 +12,8 @@
 		"test:integration": "pnpm build && bash scripts/db-test.sh bash scripts/integration.sh",
 		"test:accounts": "pnpm test:integration && bash scripts/db-test.sh bash scripts/browser-test.sh",
 		"demo": "pnpm build && bash scripts/db-test.sh bash scripts/demo.sh",
-		"bench": "pnpm build && bash scripts/db-test.sh bash scripts/bench.sh"
+		"bench": "pnpm build && bash scripts/db-test.sh bash scripts/bench.sh",
+		"bench:map": "pnpm build && bash scripts/db-test.sh bash scripts/bench-map.sh"
 	},
 	"dependencies": {
 		"@nestjs/common": "~11.2.12",

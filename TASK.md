@@ -1,6 +1,8 @@
 # Trabalho atual
 
-[Etapa 3 · Busca pública de lugares](docs/tasks/busca/README.md) · Em andamento, sugestões na etapa 4
+[Etapa 3 · Mapa](docs/tasks/mapa/README.md) · Soma dos grupos atendida; desempenho com 100 mil publicações reprovado, aguarda decisão
+
+[Busca pública](docs/tasks/busca/README.md) · Parte da etapa 3, validada
 
 [Etapa 2 · Contas e perfis](docs/tasks/contas/README.md) · Validada com banco e navegador, faltam verificações manuais
 

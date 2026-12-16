@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { Globe2, Minus, Plus, Maximize, Minimize } from "lucide-react";
+import { basemap } from "./basemap";
 import type { Bounds, Card, Marker, Point } from "./model";
 
 const labels: [string, number, number][] = [
@@ -70,10 +71,7 @@ export function MapView({
 		map.current = m;
 		m.createPane("continents").style.zIndex = "150";
 		const layers = L.layerGroup().addTo(m);
-		const tiles = L.tileLayer(
-			"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-			{ maxZoom: 18 },
-		);
+		const tiles = L.tileLayer(basemap.url, { maxZoom: basemap.maxZoom });
 		tiles.on("tileerror", () => setTileError(true));
 		tiles.on("tileload", () => setTileError(false));
 		const texts = L.layerGroup();
@@ -310,12 +308,8 @@ export function MapView({
 					<>
 						{" "}
 						·{" "}
-						<a
-							href="https://www.openstreetmap.org/copyright"
-							target="_blank"
-							rel="noreferrer"
-						>
-							© OpenStreetMap
+						<a href={basemap.credit.href} target="_blank" rel="noreferrer">
+							© {basemap.credit.label}
 						</a>
 					</>
 				)}

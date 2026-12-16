@@ -23,3 +23,9 @@ A migração 005, a confirmação obrigatória e a limpeza diária pelo worker e
 Etapa 2 validada no Aurora em 16/12/2026: integração em PostGIS e 13 cenários de navegador passaram. Faltam leitor de tela e revisão manual a 390 px. A execução integrada foi reunida em pnpm test:accounts em api/. Na sessão anterior, sem Docker, só havia evidências com persistência simulada.
 
 [Etapa 3](docs/tasks/busca/README.md) iniciada pela busca de lugares, comum à exploração e à identificação de fichas existentes. Matthew decidiu em 16/12/2026 que as sugestões de lugares ficam na etapa 4. A etapa 3 cobre apenas a busca pública.
+
+## Etapa 3 · 16 de dezembro de 2026
+
+Pela Especificação 0.2, a etapa 3 é o Mapa: mapa base, agrupamento e busca de países e cidades. A busca pública faz parte dela. Matthew decidiu manter Leaflet com tiles do OpenStreetMap até a abertura ao público ([ADR 005](docs/adr/005-mapa-base.md)). A fonte dos tiles fica em web/src/basemap.ts.
+
+A soma dos grupos confere em teste de integração. Com 100 mil publicações, o p95 do mapa foi de 576 ms, acima dos 300 ms exigidos. A correção é guardar por lugar a contagem e a capa, e aguarda decisão sobre o atraso aceitável. Ver [etapa 3](docs/tasks/mapa/README.md).
