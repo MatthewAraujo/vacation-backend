@@ -2,6 +2,7 @@ import {
 	BadRequestException,
 	Controller,
 	Get,
+	Header,
 	Inject,
 	NotFoundException,
 	Param,
@@ -80,6 +81,14 @@ export class PublicController {
 	search(@Query() q: Params) {
 		return this.reader.search(text(q.q));
 	}
+	@Get("data/places.geojson")
+	@Header("Content-Type", "application/geo+json; charset=utf-8")
+	@Header("Content-Disposition", 'attachment; filename="lugares.geojson"')
+	@Header("Cache-Control", "public, max-age=3600")
+	async openPlaces() {
+		return this.reader.openPlaces();
+	}
+
 	@Get("places/:id")
 	async place(@Param("id") id: string, @Query() q: Params) {
 		const place = await this.reader.place(text(id), ...page(q));

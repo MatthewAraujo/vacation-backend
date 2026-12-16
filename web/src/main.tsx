@@ -643,6 +643,18 @@ function App() {
 								o mapa da região visível do OpenStreetMap. Não solicitamos sua
 								localização.
 							</p>
+							<p>
+								Muitos lugares vêm do OpenStreetMap, © colaboradores do
+								OpenStreetMap. A tabela de lugares é aberta:{" "}
+								<a href="/api/data/places.geojson" download>
+									baixe a base de lugares
+								</a>{" "}
+								(GeoJSON, licença{" "}
+								<a href="https://opendatacommons.org/licenses/odbl/1-0/">
+									ODbL
+								</a>
+								). Contas, publicações e fotos não fazem parte dela.
+							</p>
 						</div>
 					) : /^profiles\/[^/?#]+$/.test(route) ? (
 						<PublicProfile key={route} username={route.slice(9)} />

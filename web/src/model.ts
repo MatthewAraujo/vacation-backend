@@ -48,6 +48,7 @@ export type Place = Point & {
 	name: string;
 	context: string;
 	categories: string[];
+	origin?: "community" | "osm" | "archive";
 	posts: (Summary & { cover: string; alt: string })[];
 	archive: (Credit & Photo)[];
 	nextOffset: number | null;

@@ -21,6 +21,7 @@ async function setup() {
 			"migrations/004_accounts.sql",
 			"migrations/005_lifecycle.sql",
 			"migrations/006_place_summary.sql",
+			"migrations/007_places.sql",
 			...(catalog ? [] : ["seed.sql", "seed.sql"]),
 		]) {
 			await client.query(readFileSync(join(__dirname, file), "utf8"));

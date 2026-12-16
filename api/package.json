@@ -14,7 +14,9 @@
 		"test:image": "docker build -t vacation-api:local . && bash scripts/db-test.sh bash scripts/image-test.sh",
 		"demo": "pnpm build && bash scripts/db-test.sh bash scripts/demo.sh",
 		"bench": "pnpm build && bash scripts/db-test.sh bash scripts/bench.sh",
-		"bench:map": "pnpm build && bash scripts/db-test.sh bash scripts/bench-map.sh"
+		"bench:map": "pnpm build && bash scripts/db-test.sh bash scripts/bench-map.sh",
+		"osm:fetch": "node db/osm-fetch.cjs",
+		"osm:import": "node db/osm-import.cjs"
 	},
 	"dependencies": {
 		"@nestjs/common": "~11.2.12",

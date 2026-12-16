@@ -634,6 +634,15 @@
                         "type": "string"
                       }
                     },
+                    "origin": {
+                      "type": "string",
+                      "enum": [
+                        "community",
+                        "osm",
+                        "archive"
+                      ],
+                      "description": "De onde veio o lugar. osm exige crédito ao OpenStreetMap (ODbL)."
+                    },
                     "posts": {
                       "type": "array",
                       "items": {
@@ -741,6 +750,7 @@
                     "latitude",
                     "longitude",
                     "categories",
+                    "origin",
                     "posts",
                     "archive",
                     "nextOffset"
@@ -901,6 +911,131 @@
           },
           "404": {
             "description": "Item ausente ou indisponível"
+          }
+        }
+      }
+    },
+    "/data/places.geojson": {
+      "get": {
+        "summary": "Base aberta de lugares (ODbL)",
+        "description": "Lugares no ar: nome, contexto, ponto público, categorias e origem. Sem contas, publicações ou fotos.",
+        "responses": {
+          "200": {
+            "description": "GeoJSON para download",
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "license",
+                    "licenseUrl",
+                    "attribution",
+                    "generatedAt",
+                    "features"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "FeatureCollection"
+                    },
+                    "license": {
+                      "const": "ODbL-1.0"
+                    },
+                    "licenseUrl": {
+                      "type": "string"
+                    },
+                    "attribution": {
+                      "type": "string"
+                    },
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "type",
+                          "id",
+                          "geometry",
+                          "properties"
+                        ],
+                        "properties": {
+                          "type": {
+                            "const": "Feature"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "geometry": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "type",
+                              "coordinates"
+                            ],
+                            "properties": {
+                              "type": {
+                                "const": "Point"
+                              },
+                              "coordinates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "properties": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "context",
+                              "categories",
+                              "origin",
+                              "osmId"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "context": {
+                                "type": "string"
+                              },
+                              "categories": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "origin": {
+                                "type": "string",
+                                "enum": [
+                                  "community",
+                                  "osm",
+                                  "archive"
+                                ]
+                              },
+                              "osmId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -240,6 +240,15 @@ export function Details({
 					</button>
 				)}
 				{error && <p role="alert">{error}</p>}
+				{place.origin === "osm" && (
+					<p className="credit">
+						Dados do lugar ©{" "}
+						<a href="https://www.openstreetmap.org/copyright">
+							colaboradores do OpenStreetMap
+						</a>
+						, sob a ODbL.
+					</p>
+				)}
 			</div>
 		</>
 	);

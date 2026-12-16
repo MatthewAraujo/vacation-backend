@@ -6,7 +6,7 @@ module.exports = async (client) => {
  INSERT INTO region VALUES ('rio','Rio de Janeiro','Brasil','city',ST_Point(-43.19,-22.94,4326)),('centro','Centro','Rio de Janeiro, Brasil','neighborhood',ST_Point(-43.18,-22.907,4326)),('br','Brasil','','country',ST_Point(-51,-12,4326));`);
 	for (const p of catalog) {
 		await client.query(
-			"INSERT INTO place VALUES ($1,$2,$3,ST_Point($4,$5,4326),true)",
+			"INSERT INTO place(id,name,context,point,visible,origin) VALUES ($1,$2,$3,ST_Point($4,$5,4326),true,'archive')",
 			[p.id, p.name, p.context, p.longitude, p.latitude],
 		);
 		await client.query("INSERT INTO place_category VALUES ($1,$2)", [

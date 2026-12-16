@@ -3,4 +3,5 @@ go.envrc
 bin
 tmp
 ecom
-tmp/
+tmp
+api/db/osm/

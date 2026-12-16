@@ -35,3 +35,7 @@ A soma dos grupos confere em teste de integração. Matthew decidiu atualizar o 
 CI e imagem da API e do worker estão prontos e testados localmente. A rotina de backup para o Aurora foi feita e depois removida: sem servidor nem dados reais, não tinha utilidade, e na Railway ela muda de forma. Ver [etapa 1](docs/tasks/base/README.md).
 
 Em 16/12/2026 Matthew decidiu construir o app antes de publicar. Depois, a web vai para a Vercel e a API para a Railway ([ADR 006](docs/adr/006-hospedagem.md)). O Aurora não deve ser aberto à internet.
+
+## Etapa 4 · 16 de dezembro de 2026
+
+Importação do OpenStreetMap (pontos de visita, região metropolitana, atualiza o que não foi corrigido), aviso de nome parecido com pg_trgm e base aberta em GeoJSON. Ver [ADR 007](docs/adr/007-lugares.md) e [etapa 4](docs/tasks/lugares/README.md).

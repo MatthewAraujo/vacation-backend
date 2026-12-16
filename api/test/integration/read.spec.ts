@@ -12,7 +12,11 @@ const validators = new Map(
 	Object.keys(spec.paths).map((path) => [
 		path,
 		ajv.compile(
-			spec.paths[path].get.responses["200"].content["application/json"].schema,
+			(
+				Object.values(spec.paths[path].get.responses["200"].content)[0] as {
+					schema: object;
+				}
+			).schema,
 		),
 	]),
 );

@@ -90,7 +90,7 @@ export class PublicReader extends MapReader implements OnModuleDestroy {
 	}
 	async place(id: string, limit: number, offset: number) {
 		const [place] = await this.rows(
-			`SELECT id,name,context,ST_X(point) longitude,ST_Y(point) latitude,
+			`SELECT id,name,context,ST_X(point) longitude,ST_Y(point) latitude,origin,
  ARRAY(SELECT category_id FROM vacation.place_category WHERE place_id=l.id ORDER BY category_id) categories,
  ARRAY(SELECT json_build_object('id',id,'username',username,'cover',cover,'alt',alt,
  'title',title,'publishedAt',published_at,'experienceDate',experience_date)
@@ -108,6 +108,25 @@ export class PublicReader extends MapReader implements OnModuleDestroy {
 			archive: place.archive.slice(0, limit),
 			nextOffset: more ? offset + limit : null,
 		};
+	}
+
+	// Base aberta sob ODbL: só a tabela de lugares, nada de contas ou publicações.
+	async openPlaces() {
+		const [{ body }] = await this.rows(
+			`SELECT json_build_object(
+ 'type','FeatureCollection',
+ 'license','ODbL-1.0',
+ 'licenseUrl','https://opendatacommons.org/licenses/odbl/1-0/',
+ 'attribution','Contém dados do OpenStreetMap, © colaboradores do OpenStreetMap, disponíveis sob a ODbL',
+ 'generatedAt',now(),
+ 'features',coalesce(json_agg(json_build_object(
+  'type','Feature','id',id,
+  'geometry',json_build_object('type','Point','coordinates',json_build_array(longitude,latitude)),
+  'properties',json_build_object('name',name,'context',context,'categories',categories,'origin',origin,'osmId',osm_id)
+ ) ORDER BY id),'[]'))::text body FROM vacation.open_place`,
+			[],
+		);
+		return body as string;
 	}
 
 	async post(id: string) {

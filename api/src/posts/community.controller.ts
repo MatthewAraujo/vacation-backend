@@ -330,15 +330,20 @@ export class CommunityController {
 						.rowCount
 				)
 					throw new BadRequestException();
-				const duplicate = await c.query(
-					`SELECT id,name FROM place WHERE visible AND id<>$1 AND lower(name)=lower($2) AND ST_DWithin(point::geography,ST_Point($3,$4,4326)::geography,50)`,
-					[target, name, lon, lat],
-				);
-				if (duplicate.rowCount)
-					throw new ConflictException(
-						"Confira o lugar existente na busca antes de sugerir uma nova ficha.",
-					);
-				payload = { name, context, category, lat, lon, version };
+				// RN-PLC-11: nome parecido a até 50 m avisa; quem sugere confirma e o moderador decide.
+				const duplicates = (
+					await c.query(
+						"SELECT id,name,context,pending FROM similar_places($1,$2,$3,$4)",
+						[name, lon, lat, kind === "correction" ? target : null],
+					)
+				).rows;
+				if (duplicates.length && data.confirm !== true)
+					throw new ConflictException({
+						message:
+							"Já existe um lugar com nome parecido a até 50 m. Confira se não é o mesmo antes de enviar.",
+						duplicates,
+					});
+				payload = { name, context, category, lat, lon, version, duplicates };
 			}
 			await c.query(
 				"INSERT INTO review(id,reporter,kind,target,reason,payload) VALUES($1,$2,$3,$4,$5,$6)",
@@ -363,26 +368,16 @@ export class CommunityController {
 			if (!r) throw new NotFoundException();
 			if (action === "approve" && r.payload) {
 				const { name, context, lat, lon, category } = r.payload;
-				await c.query("LOCK TABLE place IN SHARE ROW EXCLUSIVE MODE");
-				if (
-					(
-						await c.query(
-							"SELECT FROM place WHERE id<>$1 AND lower(name)=lower($2) AND ST_DWithin(point::geography,ST_Point($3,$4,4326)::geography,50)",
-							[r.target, name, lon, lat],
-						)
-					).rowCount
-				)
-					throw new ConflictException(
-						"Possível duplicidade. Revise a sugestão.",
-					);
+				// O aviso de duplicado já foi exibido ao moderador; aprovar é decisão dele.
 				if (r.kind === "proposal")
 					await c.query(
-						"INSERT INTO place VALUES($1,$2,$3,ST_Point($4,$5,4326),true)",
+						"INSERT INTO place(id,name,context,point,visible,origin) VALUES($1,$2,$3,ST_Point($4,$5,4326),true,'community')",
 						[r.target, name, context, lon, lat],
 					);
 				else {
+					// corrected_at protege a correção de ser desfeita por uma reimportação do OSM.
 					const updated = await c.query(
-						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326) WHERE id=$1 AND visible AND xmin::text=$6",
+						"UPDATE place SET name=$2,context=$3,point=ST_Point($4,$5,4326),corrected_at=now() WHERE id=$1 AND visible AND xmin::text=$6",
 						[r.target, name, context, lon, lat, r.payload.version],
 					);
 					if (!updated.rowCount)

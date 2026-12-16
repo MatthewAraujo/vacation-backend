@@ -1,5 +1,7 @@
 # Trabalho atual
 
+[Etapa 4 · Lugares](docs/tasks/lugares/README.md) · Critérios atendidos; praças e duplicados do OSM a decidir
+
 [Etapa 1 · Base](docs/tasks/base/README.md) · Preparação local concluída; publicação adiada (Vercel e Railway)
 
 [Etapa 3 · Mapa](docs/tasks/mapa/README.md) · Critérios atendidos, agrupamento e lista conforme a especificação

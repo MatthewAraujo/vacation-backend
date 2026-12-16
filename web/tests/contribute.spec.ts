@@ -63,6 +63,21 @@ test("local contributor publishes, reorders, saves, edits, reports and deletes",
 	await expect(page.locator("dialog h2")).toHaveText("Praia de Copacabana");
 	expect((await page.request.get(url!)).status()).toBe(404);
 	await page.keyboard.press("Escape");
+
+	// RN-PLC-11: nome parecido a até 50 m avisa, e quem sugere pode enviar mesmo assim.
+	await page.getByRole("button", { name: "Publicar", exact: true }).click();
+	await page.getByRole("button", { name: "Sugerir lugar novo" }).click();
+	await page.getByLabel("Nome do lugar").fill("Praia de Copacabána");
+	await page.getByLabel("Cidade, região ou país").fill("Rio de Janeiro");
+	await page.getByLabel("Latitude").fill("-22.9721");
+	await page.getByLabel("Longitude").fill("-43.1801");
+	await page.getByLabel("Justificativa").fill("Teste de duplicado");
+	await page.getByRole("button", { name: "Enviar para revisão" }).click();
+	const duplicate = page.getByRole("alert").filter({ hasText: "nome parecido" });
+	await expect(duplicate).toContainText("Praia de Copacabana");
+	await page.getByRole("button", { name: "Enviar mesmo assim" }).click();
+	await expect(page.getByText("Enviado para revisão.", { exact: false })).toBeVisible();
+	await page.keyboard.press("Escape");
 	await page.getByText("@" + name, { exact: true }).click();
 	await page.getByText("Excluir conta", { exact: true }).click();
 	await page.getByLabel("Senha atual", { exact: false }).fill(password);

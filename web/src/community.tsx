@@ -36,8 +36,18 @@ type Review = {
 		lat: number;
 		lon: number;
 		category: string;
+		duplicates?: Duplicate[];
 	};
 };
+type Duplicate = { id: string; name: string; context: string; pending: boolean };
+class RequestError extends Error {
+	constructor(
+		message: string,
+		readonly data: { duplicates?: Duplicate[] } | null,
+	) {
+		super(message);
+	}
+}
 type Mine = {
 	posts: Item[];
 	saved: Item[];
@@ -77,10 +87,11 @@ async function api<T>(
 	}
 	const data = await response.json().catch(() => null);
 	if (!response.ok)
-		throw Error(
+		throw new RequestError(
 			response.status === 413
 				? "Cada foto deve ter no máximo 5 MiB."
 				: data?.message || "Não foi possível completar a ação.",
+			data,
 		);
 	return data;
 }
@@ -361,6 +372,24 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 									{r.payload.lon}
 								</p>
 							)}
+							{!!r.payload?.duplicates?.length && (
+								<div role="note">
+									<strong>Possível duplicado a até 50 m:</strong>
+									<ul>
+										{r.payload.duplicates.map((d) => (
+											<li key={d.id}>
+												{d.pending ? (
+													`${d.name}, ${d.context} (sugestão pendente)`
+												) : (
+													<button onClick={() => go("places/" + d.id)}>
+														{d.name}, {d.context}
+													</button>
+												)}
+											</li>
+										))}
+									</ul>
+								</div>
+							)}
 							<p>{r.reason}</p>
 							<div className="actions">
 								{r.kind !== "proposal" && (
@@ -486,26 +515,37 @@ function Pin({ place }: { place?: Place }) {
 function ReviewForm({ action }: { action: Action }) {
 	const { busy, run, warning } = useTask();
 	const [done, finish] = useState(false);
+	// RN-PLC-11: o aviso de duplicado não bloqueia; quem sugere confere e confirma.
+	const [duplicates, warn] = useState<Duplicate[]>([]);
 	const { place, post } = action;
 	const suggestion = action.type === "suggest";
 	function submit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		const values = Object.fromEntries(new FormData(e.currentTarget));
+		const confirm = duplicates.length > 0;
 		run(async () => {
-			await api("review", {
-				...values,
-				kind: suggestion
-					? place
-						? "correction"
-						: "proposal"
-					: post
-						? "post"
-						: "place",
-				target: post?.id ?? place?.id,
-				lat: Number(values.lat),
-				lon: Number(values.lon),
-			});
-			finish(true);
+			try {
+				await api("review", {
+					...values,
+					confirm,
+					kind: suggestion
+						? place
+							? "correction"
+							: "proposal"
+						: post
+							? "post"
+							: "place",
+					target: post?.id ?? place?.id,
+					lat: Number(values.lat),
+					lon: Number(values.lon),
+				});
+				finish(true);
+			} catch (error) {
+				const found =
+					error instanceof RequestError ? error.data?.duplicates : undefined;
+				if (!found?.length) throw error;
+				warn(found);
+			}
 		});
 	}
 	if (done)
@@ -516,7 +556,11 @@ function ReviewForm({ action }: { action: Action }) {
 			</p>
 		);
 	return (
-		<form onSubmit={submit}>
+		<form
+			onSubmit={submit}
+			// Mudou o nome ou o ponto: o aviso anterior não vale mais.
+			onChange={() => duplicates.length && warn([])}
+		>
 			<h2>
 				{suggestion
 					? place
@@ -561,8 +605,25 @@ function ReviewForm({ action }: { action: Action }) {
 				<textarea name="reason" maxLength={1000} required />
 			</label>
 			{warning}
+			{duplicates.length > 0 && (
+				<div role="alert">
+					<p>
+						Já existe um lugar com nome parecido a até 50 m. Confira se não é
+						o mesmo:
+					</p>
+					<ul>
+						{duplicates.map((d) => (
+							<li key={d.id}>
+								{d.name}, {d.context}
+								{d.pending && " (sugestão aguardando revisão)"}
+							</li>
+						))}
+					</ul>
+					<p>Se for outro lugar, envie mesmo assim e um moderador decide.</p>
+				</div>
+			)}
 			<button className="primary" disabled={busy}>
-				Enviar para revisão
+				{duplicates.length ? "Enviar mesmo assim" : "Enviar para revisão"}
 			</button>
 		</form>
 	);
