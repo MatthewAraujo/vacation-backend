@@ -1386,57 +1386,199 @@ dialog.page .inside > .close {
 	line-height: 1.6;
 }
 
-/* Telas estreitas: mapa e galeria alternam, como antes. */
+/* Ícones da barra de abas: só no celular. */
+.tab-icon {
+	display: none;
+}
+/* Celular (CelMundo/CelCidade do canvas): busca no topo, mapa, painel de
+registros com a régua na borda de cima e barra de abas embaixo. */
 @media (max-width: 760px) {
+	#root {
+		padding-bottom: calc(62px + env(safe-area-inset-bottom));
+	}
 	header {
+		min-height: 0;
 		padding: 10px 14px;
-		gap: 10px;
+		border-bottom: 1px solid var(--line);
 	}
-	.search {
-		order: 3;
-		flex-basis: 100%;
-		max-width: none;
-	}
-	.logo span {
-		display: none;
-	}
-	.main-nav .nav-link:first-child,
+	.logo,
 	kbd {
 		display: none;
 	}
+	.search {
+		flex-basis: 100%;
+		max-width: none;
+	}
+	.main-nav {
+		position: fixed;
+		z-index: 1250;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		background: #fff;
+		border-top: 1px solid var(--line);
+	}
+	.main-nav > button {
+		flex-direction: column;
+		gap: 3px;
+		min-height: 62px;
+		margin: 0;
+		padding: 0 4px;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		color: var(--ink);
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.main-nav > button:hover {
+		background: var(--panel);
+		color: var(--ink);
+	}
+	.main-nav .tab-icon {
+		display: block;
+		width: 22px;
+		height: 22px;
+	}
+	.main-nav > button:nth-child(1) {
+		order: 1;
+	}
 	.main-nav .new-post {
-		margin-left: 0;
-		padding: 0 12px;
+		order: 2;
+	}
+	.main-nav > button:nth-child(2) {
+		order: 3;
+	}
+	.main-nav .account-trigger {
+		order: 4;
+	}
+	.main-nav .new-post svg {
+		width: 22px;
+		height: 22px;
+	}
+	.main-nav .nav-link[aria-current] {
+		color: var(--accent);
+		box-shadow: none;
+	}
+	.main-nav .account-trigger span:not(.avatar):not(.sr-only) {
+		max-width: 88px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.main-nav .avatar {
+		width: 30px;
+		height: 30px;
+		font-size: 13px;
+	}
+	/* Altura do painel de registros. O mapa reserva esse espaço e não muda
+	de tamanho ao abrir a galeria (mudar o mapa limparia o grupo escolhido). */
+	main {
+		flex-direction: column;
+		--sheet: 42dvh;
+	}
+	main.at-wide {
+		--sheet: 290px;
+	}
+	.map-area {
+		flex: 1;
+		min-height: 0;
+		margin-bottom: var(--sheet);
 	}
 	.chip-row {
-		padding: 12px 14px;
+		padding: 10px 14px;
 	}
 	.filter-panel {
 		top: 62px;
 		left: 14px;
-		max-height: calc(100dvh - 200px);
+		max-height: calc(100dvh - 260px);
 		overflow: auto;
 	}
+	/* Régua horizontal: forma a borda de cima do painel de registros. */
 	.ruler {
+		top: auto;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		transform: none;
+		padding: 10px 18px 2px;
+		border: 0;
+		border-radius: 16px 16px 0 0;
+		box-shadow: 0 -6px 16px rgba(16, 35, 58, 0.14);
+	}
+	.ruler > button {
 		display: none;
+	}
+	.ruler ol {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.ruler li + li {
+		padding-top: 0;
+	}
+	.ruler li {
+		position: relative;
+	}
+	.ruler li + li::before {
+		left: -50%;
+		right: 50%;
+		top: 10px;
+		height: 0;
+		border-left: 0;
+		border-top: 1.5px solid var(--ink);
+	}
+	.ruler ol button {
+		position: relative;
+		width: 100%;
+		grid-template-columns: auto;
+		justify-content: center;
+		justify-items: center;
+		gap: 4px;
+		min-height: 44px;
+		font-size: 12px;
+	}
+	.ruler .dot {
+		width: 12px;
+		height: 12px;
+		margin-top: 4px;
+	}
+	.ruler ol button[aria-current] .dot {
+		width: 18px;
+		height: 18px;
+		margin-top: 1px;
 	}
 	.gallery {
 		position: absolute;
-		inset: 0;
-		visibility: hidden;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--sheet);
+	}
+	main.at-wide .summary {
+		font-size: 14px;
 	}
 	.gallery-top {
-		padding: 18px 16px 12px;
+		padding: 4px 16px 10px;
 	}
 	.gallery h1 {
-		font-size: 28px;
+		font-size: 24px;
+		line-height: 1.05;
 	}
-	.gallery-active .gallery {
-		visibility: visible;
+	.gallery-meta {
+		gap: 8px;
 	}
-	.gallery-active .map-area,
-	.gallery-active .chips {
-		visibility: hidden;
+	.gallery-meta .sort {
+		min-height: 40px;
+		font-size: 14px;
+	}
+	main.at-wide .gallery-meta .sort {
+		display: none;
 	}
 	.cards {
 		gap: 0;
@@ -1454,23 +1596,76 @@ dialog.page .inside > .close {
 		width: calc(100% - 32px);
 		margin: 16px;
 	}
-	.scroll {
-		padding-bottom: 100px;
+	/* Mundo e país: registros em fila horizontal, como no canvas. */
+	main.at-wide:not(.gallery-active) .scroll {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		padding: 0 16px 12px;
+		overflow-x: auto;
+		overflow-y: hidden;
+	}
+	main.at-wide:not(.gallery-active) .cards {
+		grid-auto-flow: column;
+		grid-auto-columns: 150px;
+		gap: 12px;
+	}
+	main.at-wide:not(.gallery-active) .card {
+		flex-direction: column;
+		gap: 6px;
+		padding: 0;
+		border: 0;
+	}
+	main.at-wide:not(.gallery-active) .photo {
+		width: 150px;
+		height: 88px;
+	}
+	main.at-wide:not(.gallery-active) .load {
+		flex: none;
+		width: auto;
+		margin: 24px 0 0;
+	}
+	main.at-wide:not(.gallery-active) .meta + .meta {
+		display: none;
+	}
+	main.at-wide:not(.gallery-active) .notice {
+		padding: 0;
+	}
+	/* Galeria: o painel ocupa a tela toda. */
+	.gallery-active .gallery {
+		position: absolute;
+		inset: 0;
+		height: auto;
+	}
+	.gallery-active .gallery-top {
+		padding-top: 18px;
+	}
+	.gallery-active .map-area,
+	.gallery-active .chips {
+		visibility: hidden;
+	}
+	.gallery-active .scroll {
+		padding-bottom: 90px;
 	}
 	.switch {
 		display: flex;
 		position: absolute;
 		z-index: 900;
-		bottom: calc(20px + env(safe-area-inset-bottom));
-		left: 50%;
-		transform: translateX(-50%);
-		min-height: 44px;
-		padding: 0 20px;
-		border-radius: 22px;
+		right: 14px;
+		bottom: calc(var(--sheet) + 70px);
+		min-height: 40px;
+		padding: 0 16px;
+		border-radius: 20px;
 		background: var(--ink);
 		color: #fff;
 		box-shadow: var(--shadow);
 		white-space: nowrap;
+		font-size: 14px;
+	}
+	main.gallery-active .switch {
+		right: 50%;
+		bottom: 18px;
+		transform: translateX(50%);
 	}
 	.copy {
 		padding: 20px;
@@ -1494,6 +1689,9 @@ dialog.page .inside > .close {
 	}
 	dialog.page .inside > .close {
 		margin: 10px 12px 0 0;
+	}
+	.crumbs {
+		padding-right: 52px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

@@ -511,8 +511,13 @@ function App() {
 			if (!a.signal.aborted) load(false);
 		}
 	}
+	const scrolled = useRef(0);
+	useLayoutEffect(() => {
+		if (gallery && panel.current) panel.current.scrollTop = scrolled.current;
+	}, [gallery]);
 	function select(m: Marker) {
 		if (m.cell) {
+			scrolled.current = 0;
 			setCell(m.cell);
 			toggle(true);
 			requestAnimationFrame(() =>
@@ -567,13 +572,18 @@ function App() {
 					<button
 						className="nav-link"
 						aria-current={route ? undefined : "page"}
-						onClick={() => route && close()}
+						onClick={() => {
+							if (route) close();
+							toggle(false);
+						}}
 					>
+						<MapIcon className="tab-icon" />
 						Explorar
 					</button>
 					<Community />
+					{/* No celular, a navegação vira a barra de abas de baixo. */}
+					<Account />
 				</nav>
-				<Account />
 			</header>
 			<main
 				className={
@@ -741,7 +751,15 @@ function App() {
 							)}
 						</div>
 					</section>
-					<button className="switch" onClick={() => toggle(!gallery)}>
+					<button
+						className="switch"
+						onClick={() => {
+							// No celular, o painel recolhido mostra outra disposição da lista:
+							// guarda a rolagem para voltar ao mesmo ponto na galeria.
+							if (gallery) scrolled.current = panel.current?.scrollTop ?? 0;
+							toggle(!gallery);
+						}}
+					>
 						{gallery ? <MapIcon /> : <LayoutGrid />}
 						{gallery ? "Ver mapa" : "Galeria"}
 					</button>

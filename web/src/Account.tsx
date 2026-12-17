@@ -284,7 +284,10 @@ export function Account() {
 						</span>
 					</>
 				) : (
-					<span>{session?.pendingUntil ? "Exclusão agendada" : "Entrar"}</span>
+					<>
+						<UserRound className="tab-icon" />
+						<span>{session?.pendingUntil ? "Exclusão agendada" : "Entrar"}</span>
+					</>
 				)}
 			</button>
 			{open && (

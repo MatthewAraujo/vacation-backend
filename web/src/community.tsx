@@ -326,6 +326,7 @@ export function Community() {
 				aria-label="Salvos e contribuições"
 				onClick={() => open({ type: "mine" })}
 			>
+				<Bookmark className="tab-icon" />
 				Salvos
 			</button>
 			<button
