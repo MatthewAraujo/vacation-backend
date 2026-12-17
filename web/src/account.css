@@ -1,0 +1,142 @@
+/* Conta: formulário à esquerda e o mapa à direita, como no canvas. */
+.account-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+	min-height: 100%;
+}
+.account {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+	padding: 40px 56px 48px;
+	font-size: 15px;
+}
+.account > img {
+	width: 36px;
+}
+.account h2 {
+	font-size: 40px;
+	line-height: 1.05;
+	overflow-wrap: anywhere;
+}
+.account p,
+.account small {
+	color: var(--muted);
+	overflow-wrap: anywhere;
+	line-height: 1.45;
+}
+.account p {
+	white-space: pre-wrap;
+}
+.account form,
+.account label {
+	display: grid;
+	gap: 8px;
+}
+.account label {
+	font-weight: 600;
+	margin-top: 8px;
+}
+.account input,
+.account textarea,
+.account .provider {
+	width: 100%;
+	min-height: 46px;
+	padding: 0 14px;
+	border: 1px solid var(--field);
+	border-radius: 6px;
+	background: #fff;
+	font: inherit;
+	font-size: 16px;
+	font-weight: 400;
+}
+.account textarea {
+	padding: 12px 14px;
+	resize: vertical;
+}
+.account input:focus,
+.account textarea:focus {
+	border-color: var(--ink);
+}
+.account input[readonly] {
+	background: var(--panel);
+}
+.account .terms {
+	display: block;
+	font-weight: 400;
+}
+.account .terms input {
+	width: auto;
+	min-height: 0;
+	accent-color: var(--accent);
+}
+.account button:disabled {
+	opacity: 0.7;
+	cursor: wait;
+}
+.account [role="alert"] {
+	color: #992f2f;
+}
+.account [role="status"] {
+	color: #0b6b3a;
+}
+/* Ações de texto (Esqueci minha senha, Criar conta…): links magenta. */
+.account form > button:not([class]),
+.account > button:not([class]),
+.account .mode,
+.account .logout {
+	justify-content: flex-start;
+	min-height: 32px;
+	color: var(--accent);
+	text-decoration: underline;
+	font-weight: 600;
+}
+.account .primary {
+	width: 100%;
+	min-height: 48px;
+}
+.account .sandbox {
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}
+.account .avatar {
+	width: 60px;
+	height: 60px;
+	font-size: 24px;
+}
+.account-aside {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	padding: 32px;
+	background: var(--sea);
+}
+.account-aside div {
+	max-width: 420px;
+	padding: 24px;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: var(--shadow);
+}
+.account-aside h3 {
+	font-size: 24px;
+	margin-bottom: 8px;
+}
+.account-aside p {
+	line-height: 1.55;
+}
+@media (max-width: 760px) {
+	.account-layout {
+		grid-template-columns: 1fr;
+	}
+	.account {
+		padding: 24px 18px 40px;
+	}
+	.account h2 {
+		font-size: 30px;
+	}
+	.account-aside {
+		display: none;
+	}
+}

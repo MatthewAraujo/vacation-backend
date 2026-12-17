@@ -1,0 +1,245 @@
+world GroupAggregate  (cost=689.82..689.94 rows=1 width=92) (actual time=60.780..63.400 rows=3 loops=1)
+  Group Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '-180'::double precision) THEN 360 ELSE 0 END)::double precision) - '-180'::double precision) / '90'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-90'::double precision) / '90'::double precision)))::bigint)::text))
+  Buffers: shared hit=70150
+  ->  Sort  (cost=689.82..689.83 rows=1 width=77) (actual time=60.767..61.002 rows=10005 loops=1)
+        Sort Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '-180'::double precision) THEN 360 ELSE 0 END)::double precision) - '-180'::double precision) / '90'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-90'::double precision) / '90'::double precision)))::bigint)::text))
+        Sort Method: quicksort  Memory: 1010kB
+        Buffers: shared hit=70150
+        ->  Nested Loop Left Join  (cost=28.32..689.81 rows=1 width=77) (actual time=0.077..59.268 rows=10005 loops=1)
+              Join Filter: (((count(*) OVER (?))::integer) IS NULL)
+              Rows Removed by Join Filter: 1
+              Filter: ((((count(*) OVER (?))::integer) IS NOT NULL) OR (archive_item.id IS NOT NULL))
+              Rows Removed by Filter: 1
+              Buffers: shared hit=70150
+              ->  Nested Loop Left Join  (cost=28.03..681.44 rows=1 width=45) (actual time=0.062..37.905 rows=10006 loops=1)
+                    Buffers: shared hit=40133
+                    ->  Seq Scan on place l  (cost=0.00..653.38 rows=1 width=41) (actual time=0.008..2.863 rows=10006 loops=1)
+                          Filter: (visible AND ((point && '0103000020E6100000010000000500000000000000008066C000000000008056C000000000008066C0000000000080564000000000008066400000000000805640000000000080664000000000008056C000000000008066C000000000008056C0'::geometry) OR (point && '0103000020E6100000010000000500000000000000008066C000000000008056C000000000008066C0000000000080564000000000008066C0000000000080564000000000008066C000000000008056C000000000008066C000000000008056C0'::geometry)) AND (st_y(point) >= '-90'::double precision) AND (st_y(point) <= '90'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '-180'::double precision) THEN 360 ELSE 0 END)::double precision) >= '-180'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '-180'::double precision) THEN 360 ELSE 0 END)::double precision) <= '180'::double precision))
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=103
+                    ->  Limit  (cost=28.03..28.03 rows=1 width=82) (actual time=0.003..0.003 rows=0 loops=10006)
+                          Buffers: shared hit=40030
+                          ->  Sort  (cost=28.03..28.04 rows=2 width=82) (actual time=0.003..0.003 rows=0 loops=10006)
+                                Sort Key: p.published_at DESC, p.id
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=40030
+                                ->  WindowAgg  (cost=14.78..28.02 rows=2 width=82) (actual time=0.003..0.003 rows=0 loops=10006)
+                                      Buffers: shared hit=40030
+                                      ->  Nested Loop  (cost=1.55..27.99 rows=2 width=14) (actual time=0.003..0.003 rows=0 loops=10006)
+                                            Buffers: shared hit=40030
+                                            ->  Nested Loop  (cost=0.44..25.73 rows=2 width=14) (actual time=0.003..0.003 rows=0 loops=10006)
+                                                  Buffers: shared hit=40028
+                                                  ->  Nested Loop  (cost=0.29..9.37 rows=2 width=16) (actual time=0.003..0.003 rows=0 loops=10006)
+                                                        Buffers: shared hit=40024
+                                                        ->  Index Scan using place_pkey on place l_1  (cost=0.29..8.30 rows=1 width=9) (actual time=0.002..0.002 rows=1 loops=10006)
+                                                              Index Cond: (id = l.id)
+                                                              Filter: visible
+                                                              Buffers: shared hit=30018
+                                                        ->  Seq Scan on post p  (cost=0.00..1.05 rows=2 width=23) (actual time=0.000..0.000 rows=0 loops=10006)
+                                                              Filter: (visible AND (place_id = l.id))
+                                                              Rows Removed by Filter: 4
+                                                              Buffers: shared hit=10006
+                                                  ->  Index Only Scan using profile_public_pkey on profile_public a  (cost=0.15..8.17 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=2)
+                                                        Index Cond: (id = p.author_id)
+                                                        Heap Fetches: 2
+                                                        Buffers: shared hit=4
+                                            ->  Limit  (cost=1.11..1.11 rows=1 width=66) (actual time=0.006..0.006 rows=1 loops=2)
+                                                  Buffers: shared hit=2
+                                                  ->  Sort  (cost=1.11..1.11 rows=2 width=66) (actual time=0.005..0.006 rows=1 loops=2)
+                                                        Sort Key: media."position"
+                                                        Sort Method: quicksort  Memory: 25kB
+                                                        Buffers: shared hit=2
+                                                        ->  Seq Scan on media  (cost=0.00..1.10 rows=2 width=66) (actual time=0.001..0.002 rows=2 loops=2)
+                                                              Filter: (post_id = p.id)
+                                                              Rows Removed by Filter: 6
+                                                              Buffers: shared hit=2
+              ->  Limit  (cost=0.29..8.30 rows=1 width=266) (actual time=0.002..0.002 rows=1 loops=10006)
+                    Buffers: shared hit=30017
+                    ->  Index Only Scan using archive_place on archive_item  (cost=0.29..8.30 rows=1 width=266) (actual time=0.002..0.002 rows=1 loops=10006)
+                          Index Cond: (place_id = l.id)
+                          Heap Fetches: 10005
+                          Buffers: shared hit=30017
+Planning:
+  Buffers: shared hit=202 read=4 dirtied=1
+Planning Time: 0.783 ms
+Execution Time: 63.510 ms
+RESULT world map medianMs 59.28 bytes 323
+RESULT world gallery medianMs 68.38 bytes 4847
+dense GroupAggregate  (cost=664.80..664.92 rows=1 width=92) (actual time=62.272..62.274 rows=1 loops=1)
+  Group Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '-43.21'::double precision) THEN 360 ELSE 0 END)::double precision) - '-43.21'::double precision) / '0.087890625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-22.95'::double precision) / '0.087890625'::double precision)))::bigint)::text))
+  Buffers: shared hit=70129
+  ->  Sort  (cost=664.80..664.81 rows=1 width=77) (actual time=59.613..59.857 rows=10002 loops=1)
+        Sort Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '-43.21'::double precision) THEN 360 ELSE 0 END)::double precision) - '-43.21'::double precision) / '0.087890625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-22.95'::double precision) / '0.087890625'::double precision)))::bigint)::text))
+        Sort Method: quicksort  Memory: 1010kB
+        Buffers: shared hit=70129
+        ->  Nested Loop Left Join  (cost=28.32..664.79 rows=1 width=77) (actual time=0.045..58.459 rows=10002 loops=1)
+              Join Filter: (((count(*) OVER (?))::integer) IS NULL)
+              Rows Removed by Join Filter: 1
+              Filter: ((((count(*) OVER (?))::integer) IS NOT NULL) OR (archive_item.id IS NOT NULL))
+              Rows Removed by Filter: 1
+              Buffers: shared hit=70129
+              ->  Nested Loop Left Join  (cost=28.03..656.42 rows=1 width=45) (actual time=0.040..37.702 rows=10003 loops=1)
+                    Buffers: shared hit=40121
+                    ->  Seq Scan on place l  (cost=0.00..628.37 rows=1 width=41) (actual time=0.007..2.732 rows=10003 loops=1)
+                          Filter: (visible AND (point && '0103000020E610000001000000050000007B14AE47E19A45C03333333333F336C07B14AE47E19A45C06666666666E636C033333333339345C06666666666E636C033333333339345C03333333333F336C07B14AE47E19A45C03333333333F336C0'::geometry) AND (st_y(point) >= '-22.95'::double precision) AND (st_y(point) <= '-22.9'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '-43.21'::double precision) THEN 360 ELSE 0 END)::double precision) >= '-43.21'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '-43.21'::double precision) THEN 360 ELSE 0 END)::double precision) <= '-43.15'::double precision))
+                          Rows Removed by Filter: 4
+                          Buffers: shared hit=103
+                    ->  Limit  (cost=28.03..28.03 rows=1 width=82) (actual time=0.003..0.003 rows=0 loops=10003)
+                          Buffers: shared hit=40018
+                          ->  Sort  (cost=28.03..28.04 rows=2 width=82) (actual time=0.003..0.003 rows=0 loops=10003)
+                                Sort Key: p.published_at DESC, p.id
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=40018
+                                ->  WindowAgg  (cost=14.78..28.02 rows=2 width=82) (actual time=0.003..0.003 rows=0 loops=10003)
+                                      Buffers: shared hit=40018
+                                      ->  Nested Loop  (cost=1.55..27.99 rows=2 width=14) (actual time=0.003..0.003 rows=0 loops=10003)
+                                            Buffers: shared hit=40018
+                                            ->  Nested Loop  (cost=0.44..25.73 rows=2 width=14) (actual time=0.003..0.003 rows=0 loops=10003)
+                                                  Buffers: shared hit=40016
+                                                  ->  Nested Loop  (cost=0.29..9.37 rows=2 width=16) (actual time=0.003..0.003 rows=0 loops=10003)
+                                                        Buffers: shared hit=40012
+                                                        ->  Index Scan using place_pkey on place l_1  (cost=0.29..8.30 rows=1 width=9) (actual time=0.002..0.002 rows=1 loops=10003)
+                                                              Index Cond: (id = l.id)
+                                                              Filter: visible
+                                                              Buffers: shared hit=30009
+                                                        ->  Seq Scan on post p  (cost=0.00..1.05 rows=2 width=23) (actual time=0.000..0.000 rows=0 loops=10003)
+                                                              Filter: (visible AND (place_id = l.id))
+                                                              Rows Removed by Filter: 4
+                                                              Buffers: shared hit=10003
+                                                  ->  Index Only Scan using profile_public_pkey on profile_public a  (cost=0.15..8.17 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=2)
+                                                        Index Cond: (id = p.author_id)
+                                                        Heap Fetches: 2
+                                                        Buffers: shared hit=4
+                                            ->  Limit  (cost=1.11..1.11 rows=1 width=66) (actual time=0.004..0.004 rows=1 loops=2)
+                                                  Buffers: shared hit=2
+                                                  ->  Sort  (cost=1.11..1.11 rows=2 width=66) (actual time=0.003..0.003 rows=1 loops=2)
+                                                        Sort Key: media."position"
+                                                        Sort Method: quicksort  Memory: 25kB
+                                                        Buffers: shared hit=2
+                                                        ->  Seq Scan on media  (cost=0.00..1.10 rows=2 width=66) (actual time=0.001..0.002 rows=2 loops=2)
+                                                              Filter: (post_id = p.id)
+                                                              Rows Removed by Filter: 6
+                                                              Buffers: shared hit=2
+              ->  Limit  (cost=0.29..8.30 rows=1 width=266) (actual time=0.002..0.002 rows=1 loops=10003)
+                    Buffers: shared hit=30008
+                    ->  Index Only Scan using archive_place on archive_item  (cost=0.29..8.30 rows=1 width=266) (actual time=0.002..0.002 rows=1 loops=10003)
+                          Index Cond: (place_id = l.id)
+                          Heap Fetches: 10002
+                          Buffers: shared hit=30008
+Planning Time: 0.417 ms
+Execution Time: 62.315 ms
+RESULT dense map medianMs 57.23 bytes 152
+RESULT dense gallery medianMs 67.95 bytes 4832
+empty GroupAggregate  (cost=44.64..44.76 rows=1 width=92) (actual time=0.019..0.020 rows=0 loops=1)
+  Group Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '10'::double precision) THEN 360 ELSE 0 END)::double precision) - '10'::double precision) / '0.3515625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '1'::double precision) / '0.3515625'::double precision)))::bigint)::text))
+  Buffers: shared hit=1
+  ->  Sort  (cost=44.64..44.65 rows=1 width=77) (actual time=0.019..0.019 rows=0 loops=1)
+        Sort Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '10'::double precision) THEN 360 ELSE 0 END)::double precision) - '10'::double precision) / '0.3515625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '1'::double precision) / '0.3515625'::double precision)))::bigint)::text))
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=1
+        ->  Nested Loop Left Join  (cost=28.47..44.63 rows=1 width=77) (actual time=0.011..0.011 rows=0 loops=1)
+              Join Filter: (((count(*) OVER (?))::integer) IS NULL)
+              Filter: ((((count(*) OVER (?))::integer) IS NOT NULL) OR (archive_item.id IS NOT NULL))
+              Buffers: shared hit=1
+              ->  Nested Loop Left Join  (cost=28.18..36.26 rows=1 width=45) (actual time=0.011..0.011 rows=0 loops=1)
+                    Buffers: shared hit=1
+                    ->  Index Scan using place_geo on place l  (cost=0.15..8.21 rows=1 width=41) (actual time=0.010..0.010 rows=0 loops=1)
+                          Index Cond: (point && '0103000020E610000001000000050000000000000000002440000000000000F03F00000000000024400000000000000040000000000000344000000000000000400000000000003440000000000000F03F0000000000002440000000000000F03F'::geometry)
+                          Filter: ((st_y(point) >= '1'::double precision) AND (st_y(point) <= '2'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '10'::double precision) THEN 360 ELSE 0 END)::double precision) >= '10'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '10'::double precision) THEN 360 ELSE 0 END)::double precision) <= '20'::double precision))
+                          Buffers: shared hit=1
+                    ->  Limit  (cost=28.03..28.03 rows=1 width=82) (never executed)
+                          ->  Sort  (cost=28.03..28.04 rows=2 width=82) (never executed)
+                                Sort Key: p.published_at DESC, p.id
+                                ->  WindowAgg  (cost=14.78..28.02 rows=2 width=82) (never executed)
+                                      ->  Nested Loop  (cost=1.55..27.99 rows=2 width=14) (never executed)
+                                            ->  Nested Loop  (cost=0.44..25.73 rows=2 width=14) (never executed)
+                                                  ->  Nested Loop  (cost=0.29..9.37 rows=2 width=16) (never executed)
+                                                        ->  Index Scan using place_pkey on place l_1  (cost=0.29..8.30 rows=1 width=9) (never executed)
+                                                              Index Cond: (id = l.id)
+                                                              Filter: visible
+                                                        ->  Seq Scan on post p  (cost=0.00..1.05 rows=2 width=23) (never executed)
+                                                              Filter: (visible AND (place_id = l.id))
+                                                  ->  Index Only Scan using profile_public_pkey on profile_public a  (cost=0.15..8.17 rows=1 width=32) (never executed)
+                                                        Index Cond: (id = p.author_id)
+                                                        Heap Fetches: 0
+                                            ->  Limit  (cost=1.11..1.11 rows=1 width=66) (never executed)
+                                                  ->  Sort  (cost=1.11..1.11 rows=2 width=66) (never executed)
+                                                        Sort Key: media."position"
+                                                        ->  Seq Scan on media  (cost=0.00..1.10 rows=2 width=66) (never executed)
+                                                              Filter: (post_id = p.id)
+              ->  Limit  (cost=0.29..8.30 rows=1 width=266) (never executed)
+                    ->  Index Only Scan using archive_place on archive_item  (cost=0.29..8.30 rows=1 width=266) (never executed)
+                          Index Cond: (place_id = l.id)
+                          Heap Fetches: 0
+Planning Time: 0.400 ms
+Execution Time: 0.070 ms
+RESULT empty map medianMs 1.00 bytes 14
+RESULT empty gallery medianMs 0.93 bytes 30
+dateline GroupAggregate  (cost=48.81..48.93 rows=1 width=92) (actual time=0.068..0.069 rows=1 loops=1)
+  Group Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '170'::double precision) THEN 360 ELSE 0 END)::double precision) - '170'::double precision) / '5.625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-10'::double precision) / '5.625'::double precision)))::bigint)::text))
+  Buffers: shared hit=26
+  ->  Sort  (cost=48.81..48.81 rows=1 width=77) (actual time=0.063..0.064 rows=3 loops=1)
+        Sort Key: (((((floor((((st_x(l.point) + (CASE WHEN (st_x(l.point) < '170'::double precision) THEN 360 ELSE 0 END)::double precision) - '170'::double precision) / '5.625'::double precision)))::bigint)::text || ':'::text) || ((floor(((st_y(l.point) - '-10'::double precision) / '5.625'::double precision)))::bigint)::text))
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=26
+        ->  Nested Loop Left Join  (cost=36.63..48.80 rows=1 width=77) (actual time=0.041..0.056 rows=3 loops=1)
+              Join Filter: (((count(*) OVER (?))::integer) IS NULL)
+              Filter: ((((count(*) OVER (?))::integer) IS NOT NULL) OR (archive_item.id IS NOT NULL))
+              Buffers: shared hit=26
+              ->  Nested Loop Left Join  (cost=36.35..40.42 rows=1 width=45) (actual time=0.033..0.043 rows=3 loops=1)
+                    Buffers: shared hit=17
+                    ->  Bitmap Heap Scan on place l  (cost=8.32..12.37 rows=1 width=41) (actual time=0.016..0.018 rows=3 loops=1)
+                          Recheck Cond: (((point && '0103000020E61000000100000005000000000000000040654000000000000024C00000000000406540000000000000244000000000008066400000000000002440000000000080664000000000000024C0000000000040654000000000000024C0'::geometry) AND visible) OR ((point && '0103000020E6100000010000000500000000000000008066C000000000000024C000000000008066C0000000000000244000000000004065C0000000000000244000000000004065C000000000000024C000000000008066C000000000000024C0'::geometry) AND visible))
+                          Filter: ((st_y(point) >= '-10'::double precision) AND (st_y(point) <= '10'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '170'::double precision) THEN 360 ELSE 0 END)::double precision) >= '170'::double precision) AND ((st_x(point) + (CASE WHEN (st_x(point) < '170'::double precision) THEN 360 ELSE 0 END)::double precision) <= '190'::double precision))
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=5
+                          ->  BitmapOr  (cost=8.32..8.32 rows=1 width=0) (actual time=0.011..0.011 rows=0 loops=1)
+                                Buffers: shared hit=4
+                                ->  Bitmap Index Scan on place_geo  (cost=0.00..4.16 rows=1 width=0) (actual time=0.007..0.007 rows=1 loops=1)
+                                      Index Cond: (point && '0103000020E61000000100000005000000000000000040654000000000000024C00000000000406540000000000000244000000000008066400000000000002440000000000080664000000000000024C0000000000040654000000000000024C0'::geometry)
+                                      Buffers: shared hit=2
+                                ->  Bitmap Index Scan on place_geo  (cost=0.00..4.16 rows=1 width=0) (actual time=0.004..0.004 rows=2 loops=1)
+                                      Index Cond: (point && '0103000020E6100000010000000500000000000000008066C000000000000024C000000000008066C0000000000000244000000000004065C0000000000000244000000000004065C000000000000024C000000000008066C000000000000024C0'::geometry)
+                                      Buffers: shared hit=2
+                    ->  Limit  (cost=28.03..28.03 rows=1 width=82) (actual time=0.008..0.008 rows=0 loops=3)
+                          Buffers: shared hit=12
+                          ->  Sort  (cost=28.03..28.04 rows=2 width=82) (actual time=0.008..0.008 rows=0 loops=3)
+                                Sort Key: p.published_at DESC, p.id
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=12
+                                ->  WindowAgg  (cost=14.78..28.02 rows=2 width=82) (actual time=0.006..0.006 rows=0 loops=3)
+                                      Buffers: shared hit=12
+                                      ->  Nested Loop  (cost=1.55..27.99 rows=2 width=14) (actual time=0.006..0.006 rows=0 loops=3)
+                                            Buffers: shared hit=12
+                                            ->  Nested Loop  (cost=0.44..25.73 rows=2 width=14) (actual time=0.006..0.006 rows=0 loops=3)
+                                                  Buffers: shared hit=12
+                                                  ->  Nested Loop  (cost=0.29..9.37 rows=2 width=16) (actual time=0.006..0.006 rows=0 loops=3)
+                                                        Buffers: shared hit=12
+                                                        ->  Index Scan using place_pkey on place l_1  (cost=0.29..8.30 rows=1 width=9) (actual time=0.003..0.003 rows=1 loops=3)
+                                                              Index Cond: (id = l.id)
+                                                              Filter: visible
+                                                              Buffers: shared hit=9
+                                                        ->  Seq Scan on post p  (cost=0.00..1.05 rows=2 width=23) (actual time=0.002..0.002 rows=0 loops=3)
+                                                              Filter: (visible AND (place_id = l.id))
+                                                              Rows Removed by Filter: 4
+                                                              Buffers: shared hit=3
+                                                  ->  Index Only Scan using profile_public_pkey on profile_public a  (cost=0.15..8.17 rows=1 width=32) (never executed)
+                                                        Index Cond: (id = p.author_id)
+                                                        Heap Fetches: 0
+                                            ->  Limit  (cost=1.11..1.11 rows=1 width=66) (never executed)
+                                                  ->  Sort  (cost=1.11..1.11 rows=2 width=66) (never executed)
+                                                        Sort Key: media."position"
+                                                        ->  Seq Scan on media  (cost=0.00..1.10 rows=2 width=66) (never executed)
+                                                              Filter: (post_id = p.id)
+              ->  Limit  (cost=0.29..8.30 rows=1 width=266) (actual time=0.003..0.003 rows=1 loops=3)
+                    Buffers: shared hit=9
+                    ->  Index Only Scan using archive_place on archive_item  (cost=0.29..8.30 rows=1 width=266) (actual time=0.003..0.003 rows=1 loops=3)
+                          Index Cond: (place_id = l.id)
+                          Heap Fetches: 3
+                          Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.403 ms
+Execution Time: 0.107 ms
+RESULT dateline map medianMs 1.06 bytes 117
+RESULT dateline gallery medianMs 0.99 bytes 969

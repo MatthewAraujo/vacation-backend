@@ -1,0 +1,10 @@
+generator client {
+ provider = "prisma-client-js"
+}
+datasource db {
+ provider = "postgresql"
+}
+model PointSample {
+ id Int @id
+ point Unsupported("geometry(Point,4326)")
+}

@@ -1,0 +1,14 @@
+{
+	"files": {
+		"includes": [
+			"**",
+			"!db/osm",
+			"!db/archive/commons"
+		]
+	},
+	"javascript": {
+		"parser": {
+			"unsafeParameterDecoratorsEnabled": true
+		}
+	}
+}
