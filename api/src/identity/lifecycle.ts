@@ -29,3 +29,11 @@ WHERE id=$1 AND deletion_at > now()-interval '14 days'`,
 		).rowCount === 1
 	);
 }
+
+// MAT-77: registros de acesso ficam 6 meses (Marco Civil, art. 15) e depois saem.
+export async function purgeAccessLog(db: Pool) {
+	const result = await db.query(
+		"DELETE FROM vacation_auth.access_log WHERE at < now() - interval '6 months'",
+	);
+	return result.rowCount ?? 0;
+}

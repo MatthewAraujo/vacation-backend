@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { Pool } from "pg";
+import { AccessLog } from "../core/access/access-log";
+import { clientIp, trustedHops } from "../core/access/client-ip";
 import { cancelDeletion, requestDeletion } from "./lifecycle";
 import type { Delivery } from "./mail";
 import { accountPage } from "./pages";
@@ -17,6 +19,9 @@ const error = (code: string, status: number) => reply({ code }, status);
 export class IdentityService implements OnModuleDestroy {
 	private pool?: Pool;
 	delivery?: Delivery;
+	// Proxies confiáveis na frente da API e registro de acesso (MAT-77).
+	readonly hops = trustedHops();
+	readonly access = new AccessLog(() => this.pool, this.hops);
 	session: (cookie: string) => Promise<string | undefined> = async () =>
 		undefined;
 	get database() {
@@ -24,6 +29,7 @@ export class IdentityService implements OnModuleDestroy {
 	}
 
 	async onModuleDestroy() {
+		await this.access.flush();
 		await this.pool?.end();
 	}
 
@@ -392,6 +398,6 @@ export class IdentityService implements OnModuleDestroy {
 			}
 		});
 		return (req: IncomingMessage, res: ServerResponse) =>
-			clients.run(req.socket.remoteAddress ?? "local", () => node(req, res));
+			clients.run(clientIp(req, this.hops), () => node(req, res));
 	}
 }

@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { Pool } from "pg";
-import { expireAccounts } from "./lifecycle";
+import { expireAccounts, purgeAccessLog } from "./lifecycle";
 import { type Delivery, mailContent, mailer } from "./mail";
 import { deliverNext } from "./queue";
 
@@ -38,6 +38,7 @@ async function main() {
 		try {
 			if (Date.now() >= expireAt) {
 				await expireAccounts(pool);
+				await purgeAccessLog(pool);
 				expireAt = Date.now() + 86400000;
 			}
 			if (Date.now() >= cleanAt) {

@@ -13,6 +13,8 @@ export async function startApplication(port: number, delivery?: Delivery) {
 	const service = app.get(IdentityService);
 	service.delivery = delivery;
 	const identity = await service.middleware();
+	// Antes de tudo: todo pedido (menos /health) entra no registro de acesso.
+	app.use(service.access.middleware());
 	app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
 		if (req.url && /^\/(auth\/|conta\/|@|termos\/|privacidade\/)/.test(req.url))
 			return identity(req, res);
