@@ -6,15 +6,15 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
+import L from "leaflet";
 import {
 	X,
-	MapPin,
-	ArrowLeft,
 	ChevronLeft,
 	ChevronRight,
 	ExternalLink,
 	Map as MapIcon,
 } from "lucide-react";
+import { basemap } from "./basemap";
 import {
 	request,
 	type Credit,
@@ -26,35 +26,55 @@ import {
 	categories,
 } from "./model";
 
+// page: ocupa a área abaixo do cabeçalho, como as páginas do canvas, e deixa o
+// cabeçalho usável. Sem page: caixa modal sobre tudo.
 export function Dialog({
 	children,
 	close,
 	title,
+	page = false,
 }: {
 	children: ReactNode;
 	close: () => void;
 	title: string;
+	page?: boolean;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
 	useLayoutEffect(() => {
 		const dialog = ref.current!;
 		const prior = document.activeElement;
-		dialog.showModal();
+		if (page) {
+			dialog.show();
+			dialog.focus();
+		} else dialog.showModal();
 		return () => {
 			dialog.close();
-			if (prior instanceof HTMLElement) prior.focus({ preventScroll: true });
+			// Depois do commit: até lá o explorar atrás da página ainda está inerte.
+			queueMicrotask(() => {
+				if (prior instanceof HTMLElement && prior.isConnected)
+					prior.focus({ preventScroll: true });
+			});
 		};
-	}, []);
+	}, [page]);
 	return (
 		<dialog
 			ref={ref}
 			aria-label={title}
+			className={page ? "page" : undefined}
+			tabIndex={page ? -1 : undefined}
 			onCancel={(e) => {
 				e.preventDefault();
 				close();
 			}}
+			onKeyDown={(e) => {
+				// Página não modal: o navegador não trata Esc sozinho.
+				if (page && e.key === "Escape" && !e.defaultPrevented) {
+					e.preventDefault();
+					close();
+				}
+			}}
 			onClick={(e) => {
-				if (e.target === ref.current) close();
+				if (!page && e.target === ref.current) close();
 			}}
 		>
 			<div className="inside">
@@ -78,13 +98,65 @@ function creditURL(license: string) {
 				"/"
 		: null;
 }
+const months = [
+	"janeiro",
+	"fevereiro",
+	"março",
+	"abril",
+	"maio",
+	"junho",
+	"julho",
+	"agosto",
+	"setembro",
+	"outubro",
+	"novembro",
+	"dezembro",
+];
+// Data parcial da experiência: "2026", "2026-09" ou "2026-09-14".
+export function when(date: string) {
+	const [y, m, d] = date.split("-");
+	if (!m) return y;
+	const month = months[Number(m) - 1] + " de " + y;
+	return d ? Number(d) + " de " + month : month;
+}
+function coordinates(p: Point) {
+	const f = (n: number) =>
+		Math.abs(n).toLocaleString("pt-BR", {
+			minimumFractionDigits: 4,
+			maximumFractionDigits: 4,
+		}) + "°";
+	return (
+		f(p.latitude) +
+		(p.latitude < 0 ? " S, " : " N, ") +
+		f(p.longitude) +
+		(p.longitude < 0 ? " O" : " L")
+	);
+}
+function Credits({ photo }: { photo: Partial<Credit> }) {
+	if (!photo.origin) return null;
+	const link = creditURL(photo.license ?? "");
+	return (
+		<>
+			<a target="_blank" rel="noreferrer" href={photo.origin}>
+				{photo.credit} / {photo.source} <ExternalLink size={12} />
+			</a>{" "}
+			·{" "}
+			{link ? (
+				<a target="_blank" rel="noreferrer" href={link}>
+					{photo.license}
+				</a>
+			) : (
+				photo.license
+			)}
+		</>
+	);
+}
 function Slider({ images }: { images: (Photo & Partial<Credit>)[] }) {
 	const [index, set] = useState(0);
 	const photo = images[index] ?? images[0];
 	if (!photo) return null;
-	const link = creditURL(photo.license ?? "");
 	return (
-		<>
+		<div className="viewer">
 			<div className="slider">
 				<img src={photo.url} alt={photo.alt} />
 				{images.length > 1 && (
@@ -102,45 +174,88 @@ function Slider({ images }: { images: (Photo & Partial<Credit>)[] }) {
 							<ChevronRight />
 						</button>
 						<small aria-live="polite">
-							{index + 1} / {images.length}
+							{index + 1} de {images.length}
 						</small>
 					</>
 				)}
 			</div>
+			{images.length > 1 && (
+				<div className="thumbs">
+					{images.map((p, i) => (
+						<button
+							key={p.url + i}
+							aria-label={"Foto " + (i + 1)}
+							aria-pressed={i === index}
+							onClick={() => set(i)}
+						>
+							<img src={p.url} alt="" />
+						</button>
+					))}
+				</div>
+			)}
 			{photo.origin && (
 				<p className="credit">
-					Acervo ·{" "}
-					<a target="_blank" rel="noreferrer" href={photo.origin}>
-						{photo.credit} / {photo.source} <ExternalLink size={12} />
-					</a>{" "}
-					·{" "}
-					{link ? (
-						<a target="_blank" rel="noreferrer" href={link}>
-							{photo.license}
-						</a>
-					) : (
-						photo.license
-					)}
+					Acervo · <Credits photo={photo} />
 				</p>
 			)}
-		</>
+		</div>
+	);
+}
+// Mapa pequeno do lugar, com o alfinete magenta do canvas.
+function PlaceMap({ place }: { place: Point & { name: string } }) {
+	const ref = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const map = L.map(ref.current!, {
+			attributionControl: false,
+			zoomControl: false,
+			keyboard: false,
+			dragging: false,
+			scrollWheelZoom: false,
+			doubleClickZoom: false,
+			touchZoom: false,
+		}).setView([place.latitude, place.longitude], 15);
+		L.tileLayer(basemap.url, { maxZoom: basemap.maxZoom }).addTo(map);
+		L.marker([place.latitude, place.longitude], {
+			icon: L.divIcon({
+				className: "place-pin",
+				html: '<svg viewBox="0 0 24 24" width="40" height="40"><path d="M12 22s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12z" fill="#B0126B" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>',
+				iconSize: [40, 40],
+				iconAnchor: [20, 38],
+			}),
+			interactive: false,
+			keyboard: false,
+		}).addTo(map);
+		return () => {
+			map.remove();
+		};
+	}, [place.latitude, place.longitude]);
+	return (
+		<figure className="place-map">
+			<div ref={ref} role="img" aria-label={"Mapa de " + place.name} />
+			<figcaption>
+				© <a href={basemap.credit.href}>{basemap.credit.label}</a>
+			</figcaption>
+		</figure>
 	);
 }
 export function Details({
 	route,
 	navigate,
 	show,
+	close,
 }: {
 	route: string;
 	navigate: (r: string) => void;
 	show: (p: Point) => void;
+	close: () => void;
 }) {
 	const [data, setData] = useState<Place | Post>(),
 		[error, setError] = useState(""),
 		[busy, setBusy] = useState(false),
 		[sort, setSort] = useState<Sort>("recent");
 	// Só a página do lugar ordena; a da publicação ignora o parâmetro.
-	const order = route.startsWith("places/") && sort === "saved" ? "sort=saved" : "";
+	const order =
+		route.startsWith("places/") && sort === "saved" ? "sort=saved" : "";
 	useEffect(() => {
 		const a = new AbortController();
 		request<Place | Post>(route + (order ? "?" + order : ""), a.signal)
@@ -160,27 +275,58 @@ export function Details({
 		);
 	if ("photos" in data)
 		return (
-			<>
+			<article className="sheet post-page">
 				<Slider images={data.photos} />
-				<div className="copy">
-					<button onClick={() => navigate("places/" + data.place.id)}>
-						<ArrowLeft /> {data.place.name}
-					</button>
+				<div className="post-side">
+					<a
+						className="place-card"
+						href={"#/places/" + data.place.id}
+						onClick={(e) => {
+							e.preventDefault();
+							navigate("places/" + data.place.id);
+						}}
+					>
+						<span className="place-card-pin" aria-hidden="true">
+							<MapIcon />
+						</span>
+						<span>
+							<strong>{data.place.name}</strong>
+							<small>{data.place.context}</small>
+							<em>Ver os registros deste lugar</em>
+						</span>
+					</a>
 					<h2>{data.title || data.place.name}</h2>
-					<p>
-						<a href={"#/profiles/" + encodeURIComponent(data.username)}>
-							@{data.username}
-						</a>
-					</p>
-					<p>{data.body}</p>
+					{data.body && <p className="story">{data.body}</p>}
+					<dl className="facts">
+						{data.experienceDate && (
+							<div>
+								<dt>Experiência</dt>
+								<dd>{when(data.experienceDate)}</dd>
+							</div>
+						)}
+						<div>
+							<dt>Publicado em</dt>
+							<dd>
+								{new Date(data.publishedAt).toLocaleDateString("pt-BR", {
+									day: "numeric",
+									month: "long",
+									year: "numeric",
+								})}
+							</dd>
+						</div>
+					</dl>
+					<a
+						className="author"
+						href={"#/profiles/" + encodeURIComponent(data.username)}
+					>
+						<span className="avatar" aria-hidden="true">
+							{data.username.slice(0, 1).toUpperCase()}
+						</span>
+						@{data.username}
+					</a>
 					<Actions post={data} />
-					{data.experienceDate && <p>Experiência em {data.experienceDate}</p>}
-					<p>
-						Publicado em{" "}
-						{new Date(data.publishedAt).toLocaleDateString("pt-BR")}
-					</p>
 				</div>
-			</>
+			</article>
 		);
 	const place = data;
 	async function more() {
@@ -200,49 +346,64 @@ export function Details({
 			setBusy(false);
 		}
 	}
+	const trail = place.context.split(", ").reverse();
 	return (
-		<>
-			{place.posts[0] ? (
-				<Slider
-					images={[{ url: place.posts[0].cover, alt: place.posts[0].alt }]}
-				/>
-			) : (
-				<Slider images={place.archive} />
-			)}
-			<div className="copy">
-				<div className="eyebrow">
-					{place.categories.map((c) => categories[c] || c).join(" · ")}
+		<article className="sheet place-page">
+			<div className="place-top">
+				<div className="place-head">
+					<nav aria-label="Caminho" className="crumbs">
+						<button onClick={close}>Mundo</button>
+						{trail.map((t) => (
+							<span key={t}>{t}</span>
+						))}
+						<span aria-current="page">{place.name}</span>
+					</nav>
+					<h2>{place.name}</h2>
+					<p className="location">{place.context}</p>
+					<p className="coords-text">{coordinates(place)}</p>
+					{place.categories.length > 0 && (
+						<ul className="tags" aria-label="Categorias">
+							{place.categories.map((c) => (
+								<li key={c}>{categories[c] || c}</li>
+							))}
+						</ul>
+					)}
+					<div className="place-buttons">
+						<button className="outline" onClick={() => show(place)}>
+							<MapIcon /> Ver no mapa
+						</button>
+						<Actions place={place} />
+					</div>
 				</div>
-				<h2>{place.name}</h2>
-				<p className="location">
-					<MapPin /> {place.context}
-				</p>
-				<button className="primary" onClick={() => show(place)}>
-					<MapIcon /> Ver no mapa
-				</button>
-				<Actions place={place} />
-				{place.wikipedia && (
-					<section className="wiki" aria-label="Da Wikipédia">
-						<h3>Da Wikipédia</h3>
-						<p>{place.wikipedia.extract}</p>
-						<p className="credit">
-							Texto de{" "}
-							<a href={place.wikipedia.url}>
-								“{place.wikipedia.title}”, na Wikipédia
-							</a>
-							, sob{" "}
-							<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">
-								{place.wikipedia.license}
-							</a>
-							.
-						</p>
-					</section>
-				)}
-				{place.posts.length > 0 && (
-					<>
+				<PlaceMap place={place} />
+			</div>
+			{place.wikipedia && (
+				<section className="wiki" aria-label="Da Wikipédia">
+					<h3>Da Wikipédia</h3>
+					<p>{place.wikipedia.extract}</p>
+					<p className="credit">
+						Texto de{" "}
+						<a href={place.wikipedia.url}>
+							“{place.wikipedia.title}”, na Wikipédia
+						</a>
+						, sob{" "}
+						<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br">
+							{place.wikipedia.license}
+						</a>
+						.
+					</p>
+				</section>
+			)}
+			{place.posts.length > 0 && (
+				<section className="records" aria-label="Experiências">
+					<div className="records-head">
 						<h3>Experiências</h3>
 						{(place.posts.length > 1 || place.nextOffset !== null) && (
-							<div className="actions" role="group" aria-label="Ordenar experiências">
+							<div
+								className="segmented"
+								role="group"
+								aria-label="Ordenar experiências"
+							>
 								{(
 									[
 										["recent", "Mais recentes"],
@@ -259,6 +420,8 @@ export function Details({
 								))}
 							</div>
 						)}
+					</div>
+					<div className="grid">
 						{place.posts.map((p) => (
 							<button
 								className="post"
@@ -266,33 +429,46 @@ export function Details({
 								onClick={() => navigate("posts/" + p.id)}
 							>
 								<img src={p.cover} alt={p.alt} />
-								{p.title ?? "Experiência"} · @{p.username}
+								<strong>{p.title ?? "Experiência"}</strong>
+								<small>
+									@{p.username}
+									{p.experienceDate ? " · " + when(p.experienceDate) : ""}
+								</small>
 							</button>
 						))}
-					</>
-				)}
-				{place.posts.length > 0 && place.archive.length > 0 && (
-					<>
-						<h3>Acervo</h3>
-						<Slider images={place.archive} />
-					</>
-				)}
-				{place.nextOffset !== null && (
-					<button disabled={busy} onClick={more}>
-						Carregar mais
-					</button>
-				)}
-				{error && <p role="alert">{error}</p>}
-				{place.origin === "osm" && (
-					<p className="credit">
-						Dados do lugar ©{" "}
-						<a href="https://www.openstreetmap.org/copyright">
-							colaboradores do OpenStreetMap
-						</a>
-						, sob a ODbL.
-					</p>
-				)}
-			</div>
-		</>
+					</div>
+				</section>
+			)}
+			{place.archive.length > 0 && (
+				<section className="records" aria-label="Acervo">
+					<h3>Acervo</h3>
+					<div className="grid">
+						{place.archive.map((a) => (
+							<figure key={a.url}>
+								<img src={a.url} alt={a.alt} loading="lazy" />
+								<figcaption className="credit">
+									<Credits photo={a} />
+								</figcaption>
+							</figure>
+						))}
+					</div>
+				</section>
+			)}
+			{place.nextOffset !== null && (
+				<button className="outline load" disabled={busy} onClick={more}>
+					Carregar mais
+				</button>
+			)}
+			{error && <p role="alert">{error}</p>}
+			{place.origin === "osm" && (
+				<p className="credit">
+					Dados do lugar ©{" "}
+					<a href="https://www.openstreetmap.org/copyright">
+						colaboradores do OpenStreetMap
+					</a>
+					, sob a ODbL.
+				</p>
+			)}
+		</article>
 	);
 }

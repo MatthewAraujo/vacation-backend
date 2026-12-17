@@ -71,18 +71,22 @@
 	padding: 12px 0;
 	text-align: left;
 }
-.actions button,
-.new-post {
-	padding: 9px 11px;
-	border-radius: 10px;
-	background: #eff5f3;
-	color: #195044;
-	font-size: 14px;
+.actions button {
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1px solid var(--field);
+	border-radius: 6px;
+	background: #fff;
+	color: var(--ink);
+	font-size: 15px;
 }
-.actions button:hover,
+.actions button:hover {
+	border-color: var(--ink);
+}
 .actions button[aria-pressed="true"] {
-	background: var(--teal);
-	color: white;
+	background: var(--ink);
+	border-color: var(--ink);
+	color: #fff;
 }
 button:disabled {
 	cursor: not-allowed;
@@ -125,25 +129,16 @@ button:disabled {
 	.account-nav .about span {
 		display: none;
 	}
-	.account-trigger span {
-		max-width: 65px;
-	}
 }
 @media (max-width: 760px) {
 	.account-nav {
 		gap: 10px;
-	}
-	.new-post {
-		padding: 7px;
 	}
 	.account-nav .about {
 		display: none;
 	}
 	.contribute {
 		padding: 30px 18px;
-	}
-	.account-trigger span {
-		max-width: 70px;
 	}
 }
 @media (max-width: 395px) {

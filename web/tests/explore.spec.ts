@@ -166,7 +166,8 @@ test("public post with a partial date, photos and a link back to its place", asy
 	);
 	await page.goto("/#/posts/fixture");
 	const dialog = page.getByRole("dialog");
-	await expect(dialog).toContainText("Experiência em 2026-09");
+	// Data parcial por extenso, como na linha Experiência do canvas.
+	await expect(dialog.locator(".facts")).toContainText("Experiênciasetembro de 2026");
 	await dialog.getByRole("button", { name: "Próxima foto" }).click();
 	await expect(dialog.getByAltText("Segunda imagem de teste")).toBeVisible();
 	await dialog.getByText("Museu do Amanhã").click();

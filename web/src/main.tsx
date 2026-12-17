@@ -235,7 +235,15 @@ const icons: Record<string, typeof Leaf> = {
 	hidden: Compass,
 };
 // Categorias à mostra sobre o mapa, como no canvas; as demais ficam em Filtros.
-const quick = ["nature", "food", "culture", "architecture", "beach", "trails", "hidden"];
+const quick = [
+	"nature",
+	"food",
+	"culture",
+	"architecture",
+	"beach",
+	"trails",
+	"hidden",
+];
 // Anos de hoje (calendário de Brasília) até 1950, para o filtro de ano da experiência.
 const thisYear = Number(
 	new Intl.DateTimeFormat("en-CA", {
@@ -525,7 +533,10 @@ function App() {
 			<header>
 				<button
 					className="logo"
-					onClick={home}
+					onClick={() => {
+						if (route) close();
+						home();
+					}}
 					aria-label="Vacation, voltar ao mundo"
 				>
 					<img src="/mark.svg" alt="" />
@@ -545,226 +556,236 @@ function App() {
 				<Account />
 			</header>
 			<main
-				className={(wide ? "at-wide " : "at-close ") + (gallery ? "gallery-active" : "")}
+				className={
+					(wide ? "at-wide " : "at-close ") + (gallery ? "gallery-active" : "")
+				}
 			>
-				<MapView
-					onMove={move}
-					controls={controls}
-					markers={markers}
-					cards={mapPlaces}
-					view={view}
-					onSelect={select}
-					highlight={hover}
-					about={() => navigate("sobre")}
-				/>
-				<Filters
-					filter={filter}
-					change={(f) => {
-						setCell(undefined);
-						setFilter(f);
-					}}
-				/>
-				<section className="gallery" aria-label="Registros no mapa">
-					<div className="gallery-top">
-						{cell && (
-							<button className="back" onClick={() => setCell(undefined)}>
-								<ArrowLeft /> Toda a área
-							</button>
-						)}
-						<h1>
-							{cell
-								? "Neste grupo"
-								: wide
-									? "O mundo, visto por quem esteve em cada lugar"
-									: region || "Nesta área do mapa"}
-						</h1>
-						<div className="gallery-meta">
-							<p role="status" className="summary">
-								{loading ? (
-									"Carregando…"
-								) : failed ? (
-									"Falha na consulta"
-								) : (
-									<>
-										<strong>
-											{plural(data.total, "registro", "registros")} em{" "}
-											{plural(data.places, "lugar", "lugares")}
-										</strong>
-										{wide && " nesta região do mapa. Explore sem criar conta."}
-									</>
-								)}
-							</p>
-							<select
-								className="sort"
-								aria-label="Ordenar por"
-								value={sort}
-								onChange={(e) => setSort(e.target.value as Sort)}
-							>
-								<option value="recent">Mais recentes</option>
-								<option value="saved">Mais salvos</option>
-							</select>
-						</div>
-					</div>
-					<div className="scroll" ref={panel}>
-						{!loading && (failed || !data.items.length) && (
-							<div className="notice">
-								<h2>
-									{failed
-										? "Não foi possível carregar"
-										: "Nenhum registro nesta área"}
-								</h2>
-								<button
-									className="outline"
-									onClick={() =>
-										failed
-											? refresh(retry + 1)
-											: filtered
-												? setFilter(noFilter)
-												: home()
-									}
-								>
-									{failed
-										? "Tentar novamente"
-										: filtered
-											? "Limpar filtros"
-											: "Ver o mundo"}
+				{/* Com uma página aberta, o explorar fica atrás dela e fora do teclado. */}
+				<div className="explore" inert={!!route}>
+					<MapView
+						onMove={move}
+						controls={controls}
+						markers={markers}
+						cards={mapPlaces}
+						view={view}
+						onSelect={select}
+						highlight={hover}
+						about={() => navigate("sobre")}
+					/>
+					<Filters
+						filter={filter}
+						change={(f) => {
+							setCell(undefined);
+							setFilter(f);
+						}}
+					/>
+					<section className="gallery" aria-label="Registros no mapa">
+						<div className="gallery-top">
+							{cell && (
+								<button className="back" onClick={() => setCell(undefined)}>
+									<ArrowLeft /> Toda a área
 								</button>
-							</div>
-						)}
-						<div className="cards">
-							{data.items.map((item) => (
-								<a
-									key={item.kind + item.id}
-									className="card"
-									onClick={(e) => {
-										if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
-											e.preventDefault();
-											navigate(target(item));
-										}
-									}}
-									href={"#/" + target(item)}
-									onMouseEnter={() => highlight(item.placeId)}
-									onFocus={() => highlight(item.placeId)}
-									onMouseLeave={() => highlight("")}
-									onBlur={() => highlight("")}
+							)}
+							<h1>
+								{cell
+									? "Neste grupo"
+									: wide
+										? "O mundo, visto por quem esteve em cada lugar"
+										: region || "Nesta área do mapa"}
+							</h1>
+							<div className="gallery-meta">
+								<p role="status" className="summary">
+									{loading ? (
+										"Carregando…"
+									) : failed ? (
+										"Falha na consulta"
+									) : (
+										<>
+											<strong>
+												{plural(data.total, "registro", "registros")} em{" "}
+												{plural(data.places, "lugar", "lugares")}
+											</strong>
+											{wide &&
+												" nesta região do mapa. Explore sem criar conta."}
+										</>
+									)}
+								</p>
+								<select
+									className="sort"
+									aria-label="Ordenar por"
+									value={sort}
+									onChange={(e) => setSort(e.target.value as Sort)}
 								>
-									<div className="photo">
-										<img
-											alt={item.alt === item.name ? "" : item.alt}
-											src={item.cover}
-											loading="lazy"
-										/>
-										<span className="badge">
-											{item.kind === "archive" ? (
-												<>
-													<ImageIcon />
-													Acervo
-												</>
-											) : (
-												<>
-													<Bookmark />
-													{item.saves}
-													<span className="sr-only">
-														{item.saves === 1
-															? " pessoa salvou"
-															: " pessoas salvaram"}
-													</span>
-												</>
+									<option value="recent">Mais recentes</option>
+									<option value="saved">Mais salvos</option>
+								</select>
+							</div>
+						</div>
+						<div className="scroll" ref={panel}>
+							{!loading && (failed || !data.items.length) && (
+								<div className="notice">
+									<h2>
+										{failed
+											? "Não foi possível carregar"
+											: "Nenhum registro nesta área"}
+									</h2>
+									<button
+										className="outline"
+										onClick={() =>
+											failed
+												? refresh(retry + 1)
+												: filtered
+													? setFilter(noFilter)
+													: home()
+										}
+									>
+										{failed
+											? "Tentar novamente"
+											: filtered
+												? "Limpar filtros"
+												: "Ver o mundo"}
+									</button>
+								</div>
+							)}
+							<div className="cards">
+								{data.items.map((item) => (
+									<a
+										key={item.kind + item.id}
+										className="card"
+										onClick={(e) => {
+											if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+												e.preventDefault();
+												navigate(target(item));
+											}
+										}}
+										href={"#/" + target(item)}
+										onMouseEnter={() => highlight(item.placeId)}
+										onFocus={() => highlight(item.placeId)}
+										onMouseLeave={() => highlight("")}
+										onBlur={() => highlight("")}
+									>
+										<div className="photo">
+											<img
+												alt={item.alt === item.name ? "" : item.alt}
+												src={item.cover}
+												loading="lazy"
+											/>
+											<span className="badge">
+												{item.kind === "archive" ? (
+													<>
+														<ImageIcon />
+														Acervo
+													</>
+												) : (
+													<>
+														<Bookmark />
+														{item.saves}
+														<span className="sr-only">
+															{item.saves === 1
+																? " pessoa salvou"
+																: " pessoas salvaram"}
+														</span>
+													</>
+												)}
+											</span>
+										</div>
+										<div className="caption">
+											{item.title && (
+												<span className="place-name">{item.name}</span>
 											)}
-										</span>
-									</div>
-									<div className="caption">
-										{item.title && (
-											<span className="place-name">{item.name}</span>
-										)}
-										<h2>{item.title ?? item.name}</h2>
-										<p className="meta">
-											{item.kind === "post"
-												? "@" +
-													item.username +
-													(item.experienceDate
-														? " · " + item.experienceDate
-														: "")
-												: item.context}
-										</p>
-										{item.kind === "archive" && item.attribution && (
-											<p className="meta">{item.attribution.credit}</p>
-										)}
-									</div>
-								</a>
-							))}
+											<h2>{item.title ?? item.name}</h2>
+											<p className="meta">
+												{item.kind === "post"
+													? "@" +
+														item.username +
+														(item.experienceDate
+															? " · " + item.experienceDate
+															: "")
+													: item.context}
+											</p>
+											{item.kind === "archive" && item.attribution && (
+												<p className="meta">{item.attribution.credit}</p>
+											)}
+										</div>
+									</a>
+								))}
+							</div>
+							{data.nextOffset !== null && (
+								<button
+									className="load outline"
+									disabled={loading}
+									onClick={more}
+								>
+									Carregar mais registros
+								</button>
+							)}
 						</div>
-						{data.nextOffset !== null && (
-							<button
-								className="load outline"
-								disabled={loading}
-								onClick={more}
-							>
-								Carregar mais registros
-							</button>
+					</section>
+					<button className="switch" onClick={() => toggle(!gallery)}>
+						{gallery ? <MapIcon /> : <LayoutGrid />}
+						{gallery ? "Ver mapa" : "Galeria"}
+					</button>
+				</div>
+				{route && (
+					<Dialog
+						title={route === "sobre" ? "Sobre o Vacation" : "Detalhes"}
+						close={close}
+						page
+					>
+						{route === "sobre" ? (
+							<div className="sheet copy">
+								<h2>Sobre o Vacation</h2>
+								<p>
+									Descubra lugares pelas fotos de quem esteve lá. Mova o mapa ou
+									pesquise um destino. Os números mostram quantos registros há
+									em cada ponto: publicações da comunidade e fotos de acervo.
+								</p>
+								<p>
+									A demonstração usa fotos do Wikimedia Commons. Abra cada lugar
+									para consultar autoria, fonte e licença. As fotos de acervo
+									não representam relatos da comunidade.
+								</p>
+								<p>
+									Mapa global de Natural Earth. Ao aproximar, o navegador
+									carrega o mapa da região visível do OpenStreetMap. Não
+									solicitamos sua localização.
+								</p>
+								<p>
+									Muitos lugares vêm do OpenStreetMap, © colaboradores do
+									OpenStreetMap. A tabela de lugares é aberta:{" "}
+									<a href="/api/data/places.geojson" download>
+										baixe a base de lugares
+									</a>{" "}
+									(GeoJSON, licença{" "}
+									<a href="https://opendatacommons.org/licenses/odbl/1-0/">
+										ODbL
+									</a>
+									). Contas, publicações e fotos não fazem parte dela.
+								</p>
+							</div>
+						) : /^profiles\/[^/?#]+$/.test(route) ? (
+							<PublicProfile key={route} username={route.slice(9)} />
+						) : /^(places|posts)\/[^/?#]+$/.test(route) ? (
+							<Details
+								key={route + retry}
+								route={route}
+								navigate={navigate}
+								close={() => {
+									close();
+									home();
+								}}
+								show={(p) => {
+									close();
+									toggle(false);
+									controls.current?.go(p, 14);
+								}}
+							/>
+						) : (
+							<p className="notice">Página indisponível.</p>
 						)}
-					</div>
-				</section>
-				<button className="switch" onClick={() => toggle(!gallery)}>
-					{gallery ? <MapIcon /> : <LayoutGrid />}
-					{gallery ? "Ver mapa" : "Galeria"}
-				</button>
+					</Dialog>
+				)}
 			</main>
-			{route && (
-				<Dialog
-					title={route === "sobre" ? "Sobre o Vacation" : "Detalhes"}
-					close={close}
-				>
-					{route === "sobre" ? (
-						<div className="copy">
-							<h2>Sobre o Vacation</h2>
-							<p>
-								Descubra lugares pelas fotos de quem esteve lá. Mova o mapa ou
-								pesquise um destino. Os números mostram quantos
-								registros há em cada ponto: publicações da comunidade e fotos de
-								acervo.
-							</p>
-							<p>
-								A demonstração usa fotos do Wikimedia Commons. Abra cada lugar
-								para consultar autoria, fonte e licença. As fotos de acervo não
-								representam relatos da comunidade.
-							</p>
-							<p>
-								Mapa global de Natural Earth. Ao aproximar, o navegador carrega
-								o mapa da região visível do OpenStreetMap. Não solicitamos sua
-								localização.
-							</p>
-							<p>
-								Muitos lugares vêm do OpenStreetMap, © colaboradores do
-								OpenStreetMap. A tabela de lugares é aberta:{" "}
-								<a href="/api/data/places.geojson" download>
-									baixe a base de lugares
-								</a>{" "}
-								(GeoJSON, licença{" "}
-								<a href="https://opendatacommons.org/licenses/odbl/1-0/">
-									ODbL
-								</a>
-								). Contas, publicações e fotos não fazem parte dela.
-							</p>
-						</div>
-					) : /^profiles\/[^/?#]+$/.test(route) ? (
-						<PublicProfile key={route} username={route.slice(9)} />
-					) : /^(places|posts)\/[^/?#]+$/.test(route) ? (
-						<Details
-							key={route + retry}
-							route={route}
-							navigate={navigate}
-							show={(p) => {
-								close();
-								toggle(false);
-								controls.current?.go(p, 14);
-							}}
-						/>
-					) : (
-						<p className="notice">Página indisponível.</p>
-					)}
-				</Dialog>
-			)}
 		</>
 	);
 }
