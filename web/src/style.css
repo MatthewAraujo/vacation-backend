@@ -978,6 +978,39 @@ dialog::backdrop {
 	height: 16px;
 }
 
+/* Publicar, Salvos e Conta: modais que ocupam a área abaixo do cabeçalho. */
+dialog.sheet-dialog {
+	position: fixed;
+	inset: var(--header, 64px) 0 0 0;
+	width: auto;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	overflow: auto;
+	background: #fff;
+}
+dialog.sheet-dialog::backdrop {
+	background: transparent;
+}
+dialog.sheet-dialog > .inside {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+}
+dialog.sheet-dialog > .inside > :not(.close) {
+	flex: 1;
+}
+dialog.sheet-dialog > .inside > .close {
+	position: fixed;
+	top: calc(var(--header, 64px) + 16px);
+	right: 24px;
+	border: 1px solid var(--line);
+	z-index: 600;
+}
 /* Páginas de lugar, publicação, perfil e sobre: abaixo do cabeçalho. */
 .explore {
 	display: contents;

@@ -1,3 +1,4 @@
+/* Publicar, Salvos e Moderação: telas abaixo do cabeçalho. */
 .contribute,
 .contribute form,
 .contribute label {
@@ -6,15 +7,25 @@
 	min-width: 0;
 }
 .contribute {
-	padding: 34px 24px 26px;
+	width: 100%;
+	max-width: 912px;
+	margin: 0 auto;
+	padding: 36px 64px 64px;
 	overflow-wrap: anywhere;
+	font-size: 15px;
 }
 .contribute h2 {
-	padding-right: 38px;
-	letter-spacing: -0.6px;
+	padding-right: 48px;
+	font-size: 44px;
+	line-height: 1.02;
 }
 .contribute h3 {
-	margin: 10px 0 0;
+	margin: 18px 0 0;
+	font-size: 24px;
+}
+.contribute form > strong {
+	font-size: 20px;
+	font-stretch: 78%;
 }
 .contribute input,
 .contribute textarea,
@@ -22,43 +33,80 @@
 .recovery input {
 	font: inherit;
 	width: 100%;
-	border: 1px solid #ccd6d4;
-	border-radius: 10px;
-	background: white;
 	min-width: 0;
-	padding: 12px;
+	min-height: 46px;
+	padding: 0 14px;
+	border: 1px solid var(--field);
+	border-radius: 6px;
+	background: #fff;
 	color: inherit;
 }
-.contribute label {
-	gap: 5px;
-	font-size: 14px;
-	font-weight: 600;
-}
 .contribute textarea {
-	min-height: 110px;
+	min-height: 140px;
+	padding: 12px 14px;
 	resize: vertical;
 }
-.contribute small {
-	color: #51635e;
+.contribute input:focus,
+.contribute textarea:focus,
+.contribute select:focus {
+	border-color: var(--ink);
 }
-.contribute .rights {
+.contribute input[type="file"] {
+	padding: 10px 14px;
+	border-style: dashed;
+	background: var(--panel);
+}
+.contribute input[type="checkbox"],
+.contribute input[type="radio"] {
+	width: 20px;
+	min-height: 20px;
+	height: 20px;
+	accent-color: var(--accent);
+}
+.contribute label {
+	gap: 6px;
+	font-weight: 600;
+}
+.contribute small {
+	color: var(--muted);
+	font-weight: 400;
+}
+.contribute .rights,
+.contribute .check {
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
+	font-weight: 400;
 }
 .contribute .rights input {
-	width: 18px;
 	flex: none;
 }
 .contribute [role="alert"],
 .actions [role="alert"] {
 	color: #992f2f;
 }
+.contribute [role="note"] {
+	padding: 14px 16px;
+	border: 1px solid #e2b44b;
+	border-radius: 8px;
+	background: #fff8e6;
+}
+.contribute > form > button:not([class]),
+.contribute > button:not([class]) {
+	justify-self: start;
+	min-height: 44px;
+	padding: 0 16px;
+	border: 1px solid var(--field);
+	border-radius: 6px;
+}
+.contribute .primary {
+	justify-self: start;
+}
 .actions,
 .entry,
 .coords {
 	display: flex;
-	gap: 9px;
+	gap: 8px;
 	align-items: center;
 	flex-wrap: wrap;
 }
@@ -68,8 +116,20 @@
 .entry {
 	justify-content: space-between;
 	border-bottom: 1px solid var(--line);
-	padding: 12px 0;
+	padding: 10px 0;
 	text-align: left;
+}
+.entry > button:first-child {
+	justify-content: flex-start;
+	text-align: left;
+	min-height: 44px;
+	font-weight: 600;
+}
+.entry > button:first-child svg {
+	color: var(--accent);
+}
+.entry > button:hover {
+	color: var(--accent);
 }
 .actions button {
 	min-height: 44px;
@@ -92,71 +152,167 @@ button:disabled {
 	cursor: not-allowed;
 	opacity: 0.55;
 }
+/* Abas sublinhadas do canvas (Salvos, Publicações, Moderação…). */
+.tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0;
+	border-bottom: 1px solid var(--line);
+}
+.tabs button {
+	min-height: 44px;
+	padding: 0 10px;
+	font-weight: 500;
+	box-shadow: inset 0 -3px 0 transparent;
+}
+.tabs button[aria-pressed="true"] {
+	font-weight: 700;
+	box-shadow: inset 0 -3px 0 var(--ink);
+}
+.private-note {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: -6px;
+	color: var(--muted);
+}
+.private-note svg {
+	width: 15px;
+	height: 15px;
+}
+/* Salvos: lista à esquerda e mapa à direita. */
+.contribute.library {
+	display: flex;
+	max-width: none;
+	padding: 0;
+}
+.library-body {
+	flex: 1;
+	min-width: 0;
+}
+.library-body.with-map {
+	display: grid;
+	grid-template-columns: 420px minmax(0, 1fr);
+}
+.library-list {
+	display: grid;
+	align-content: start;
+	gap: 14px;
+	padding: 28px 24px 48px;
+	border-right: 1px solid var(--line);
+	min-width: 0;
+}
+.library-list h2 {
+	font-size: 44px;
+}
+.library-map {
+	position: relative;
+	min-height: 420px;
+}
+.library-map .saved-map {
+	position: absolute;
+	inset: 0;
+	height: auto;
+	margin: 0;
+	border-radius: 0;
+}
+.library-map .credit {
+	position: absolute;
+	left: 16px;
+	bottom: 12px;
+	z-index: 500;
+	padding: 2px 8px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.92);
+}
 .picker {
-	height: 220px;
-	border-radius: 14px;
+	height: 260px;
+	border-radius: 8px;
 	isolation: isolate;
 }
 .coords label {
 	flex: 1;
 }
+/* Fotos da publicação: grade com capa, como no canvas. */
 .pics {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
 	gap: 12px;
+}
+.pics > div {
+	display: grid;
+	gap: 6px;
+	align-content: start;
 }
 .pics img {
 	width: 100%;
-	max-height: 300px;
-	object-fit: contain;
-	background: #eef2f1;
-	border-radius: 10px;
+	aspect-ratio: 1;
+	object-fit: cover;
+	background: var(--panel);
+	border-radius: 6px;
 }
 .pics input {
-	padding: 9px;
+	min-height: 38px;
+	padding: 0 10px;
 	font-size: 13px;
 }
+.pics .actions {
+	margin: 0;
+	gap: 6px;
+}
 .pics .actions button {
-	padding: 7px;
-}
-.account-nav {
-	gap: 12px;
-}
-@media (min-width: 761px) and (max-width: 1150px) {
-	.tools {
-		width: 43%;
-	}
-	.account-nav .about span {
-		display: none;
-	}
+	min-height: 36px;
+	padding: 0 8px;
 }
 @media (max-width: 760px) {
-	.account-nav {
-		gap: 10px;
-	}
-	.account-nav .about {
-		display: none;
-	}
 	.contribute {
-		padding: 30px 18px;
+		padding: 24px 18px 48px;
+	}
+	.contribute h2,
+	.library-list h2 {
+		font-size: 32px;
+	}
+	.library-body.with-map {
+		grid-template-columns: 1fr;
+	}
+	.library-list {
+		border-right: 0;
+		padding: 24px 18px;
+	}
+	.library-map {
+		min-height: 300px;
+		order: -1;
 	}
 }
-@media (max-width: 395px) {
-	.account-trigger span {
-		display: none;
-	}
-	.account-trigger {
-		font-size: 0;
-		gap: 0;
-	}
-	.account-trigger span {
-		display: inline;
-		width: 0;
-	}
-	.account-nav {
-		gap: 7px;
-	}
-	.logo {
-		font-size: 18px;
+/* Abas sem mapa (Publicações, Sugestões, Moderação): uma coluna larga. */
+.library-body:not(.with-map) .library-list {
+	max-width: 912px;
+	margin: 0 auto;
+	border-right: 0;
+	padding: 36px 64px 64px;
+}
+/* Fila de moderação: cada item em um cartão, como no canvas. */
+.library-list > section {
+	display: grid;
+	gap: 10px;
+	padding: 20px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: var(--shadow);
+}
+.library-list > section h3 {
+	margin: 0;
+	font-size: 22px;
+}
+.library-list > section .actions {
+	margin: 4px 0 0;
+}
+.library-list > section label {
+	font-weight: 600;
+}
+@media (max-width: 760px) {
+	.library-body:not(.with-map) .library-list {
+		padding: 24px 18px 48px;
 	}
 }

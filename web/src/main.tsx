@@ -1,7 +1,14 @@
 import { Community } from "./community";
 import { Account, PublicProfile } from "./Account";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import {
+	useState,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useCallback,
+	useMemo,
+} from "react";
 import {
 	Search,
 	X,
@@ -528,9 +535,22 @@ function App() {
 	useEffect(() => {
 		if (wide) name("");
 	}, [wide]);
+	// Altura do cabeçalho para as telas que abrem abaixo dele (Publicar, Salvos, Conta).
+	const head = useRef<HTMLElement>(null);
+	useLayoutEffect(() => {
+		const el = head.current!;
+		const watch = new ResizeObserver(() =>
+			document.documentElement.style.setProperty(
+				"--header",
+				el.offsetHeight + "px",
+			),
+		);
+		watch.observe(el);
+		return () => watch.disconnect();
+	}, []);
 	return (
 		<>
-			<header>
+			<header ref={head}>
 				<button
 					className="logo"
 					onClick={() => {

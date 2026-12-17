@@ -284,330 +284,341 @@ export function Account() {
 						</span>
 					</>
 				) : (
-					<span>
-						{session?.pendingUntil ? "Exclusão agendada" : "Entrar"}
-					</span>
+					<span>{session?.pendingUntil ? "Exclusão agendada" : "Entrar"}</span>
 				)}
 			</button>
 			{open && (
-				<Dialog title={title} close={close}>
-					<div className="account">
-						<img width="42" src="/mark.svg" alt="" />
-						<h2>{title}</h2>
-						{session?.user ? (
-							<p className="private-email">{session.user.email} · privado</p>
-						) : (
-							<p>Explore o mapa sem conta ou entre para criar seu perfil.</p>
-						)}
-						<form
-							key={flow + (session?.user?.email ?? String(register))}
-							onSubmit={submit}
-						>
-							{flow === "forgot" ? (
-								<label>
-									E-mail
-									<input
-										type="email"
-										name="email"
-										{...fieldAttrs("email")}
-										required
-									/>
-									{fieldError("email")}
-								</label>
-							) : flow === "reset" ? (
-								<label>
-									Nova senha
-									<input
-										name="newPassword"
-										{...fieldAttrs("newPassword")}
-										type="password"
-										minLength={12}
-										maxLength={128}
-										autoComplete="new-password"
-										required
-									/>
-									{fieldError("newPassword")}
-								</label>
-							) : flow === "delete" ? (
-								<>
-									<p>
-										Seu perfil, relatos e fotos ficam ocultos agora e suas
-										sessões são encerradas. Entre em até 14 dias para cancelar.
-										Depois, a conta, os salvos, relatos e fotos serão apagados.
-										Lugares aceitos permanecem sem seu nome.
-									</p>
-									<label>
-										Senha atual
-										<input
-											type="password"
-											name="password"
-											required
-											{...fieldAttrs("password")}
-											autoComplete="current-password"
-										/>
-										{fieldError("password")}
-									</label>
-									<label>
-										Digite EXCLUIR para confirmar
-										<input
-											name="confirm"
-											{...fieldAttrs("confirm")}
-											required
-											pattern="EXCLUIR"
-										/>
-										{fieldError("confirm")}
-									</label>
-								</>
-							) : flow === "verify" ? (
-								<p>Confirme o endereço usado para criar a conta.</p>
-							) : session?.user ? (
-								<>
-									<label>
-										Identificador público
-										<input
-											name="username"
-											{...fieldAttrs("username")}
-											autoComplete="username"
-											required
-											readOnly={!!profile}
-											minLength={3}
-											maxLength={20}
-											pattern="[A-Za-z0-9_]{3,20}"
-											defaultValue={profile?.username}
-											placeholder="seu_nome"
-											aria-describedby="username-rule"
-										/>
-										{fieldError("username")}
-									</label>
-									<small id="username-rule">
-										{profile
-											? "Seu identificador é fixo nesta versão."
-											: "De 3 a 20 letras sem acento, números ou sublinhados. O nome é fixo."}
-									</small>
-									<label>
-										Nome de exibição
-										<input
-											name="displayName"
-											{...fieldAttrs("displayName")}
-											required
-											maxLength={50}
-											defaultValue={profile?.displayName ?? ""}
-											placeholder="Como quer aparecer"
-										/>
-										{fieldError("displayName")}
-									</label>
-									<label>
-										Bio
-										<textarea
-											name="bio"
-											{...fieldAttrs("bio")}
-											maxLength={200}
-											rows={3}
-											defaultValue={profile?.bio ?? ""}
-										/>
-										{fieldError("bio")}
-									</label>
-								</>
+				<Dialog title={title} close={close} sheet>
+					<div className="account-layout">
+						<div className="account">
+							<img width="42" src="/mark.svg" alt="" />
+							<h2>{title}</h2>
+							{session?.user ? (
+								<p className="private-email">{session.user.email} · privado</p>
 							) : (
-								<>
-									{register && (
-										<>
-											<label>
-												Identificador público
-												<input
-													name="username"
-													{...fieldAttrs("username")}
-													required
-													minLength={3}
-													maxLength={20}
-													pattern="[A-Za-z0-9_]{3,20}"
-													onChange={(e) => setCandidate(e.target.value)}
-													aria-describedby="availability"
-												/>
-												{fieldError("username")}
-											</label>
-											<small id="availability" role="status">
-												{hint ||
-													"De 3 a 20 letras sem acento, números ou sublinhados. O nome é fixo."}
-											</small>
-											<label>
-												Data de nascimento
-												<input
-													type="date"
-													name="birthDate"
-													{...fieldAttrs("birthDate")}
-													autoComplete="bday"
-													required
-													aria-describedby="age-rule"
-												/>
-												{fieldError("birthDate")}
-											</label>
-											<small id="age-rule">
-												Cadastro a partir dos 18 anos. Não guardamos a data de
-												nascimento.
-											</small>
-										</>
-									)}
+								<p>Explore o mapa sem conta ou entre para criar seu perfil.</p>
+							)}
+							<form
+								key={flow + (session?.user?.email ?? String(register))}
+								onSubmit={submit}
+							>
+								{flow === "forgot" ? (
 									<label>
 										E-mail
 										<input
 											type="email"
 											name="email"
 											{...fieldAttrs("email")}
-											autoComplete="email"
 											required
-											placeholder="voce@exemplo.com"
 										/>
 										{fieldError("email")}
 									</label>
+								) : flow === "reset" ? (
 									<label>
-										Senha
+										Nova senha
 										<input
-											name="password"
-											{...fieldAttrs("password")}
+											name="newPassword"
+											{...fieldAttrs("newPassword")}
 											type="password"
-											required
-											autoComplete={
-												register ? "new-password" : "current-password"
-											}
-											minLength={register ? 12 : undefined}
+											minLength={12}
 											maxLength={128}
-											placeholder={
-												register ? "Pelo menos 12 caracteres" : "Sua senha"
-											}
+											autoComplete="new-password"
+											required
 										/>
-										{fieldError("password")}
+										{fieldError("newPassword")}
 									</label>
-								</>
-							)}
-							{register && !flow && !session?.user && (
-								<label className="terms">
-									<input
-										type="checkbox"
-										required
-										name="terms"
-										{...fieldAttrs("terms")}
-										value="2026-12-16-rascunho"
-									/>{" "}
-									Aceito os <a href="/termos/">termos de uso</a> e li a{" "}
-									<a href="/privacidade/">política de privacidade</a>.
-									{fieldError("terms")}
-								</label>
-							)}
-							{message && !invalid && <div role="alert">{message}</div>}
-							{saved && <div role="status">Perfil salvo.</div>}
-							<button
-								className="primary"
-								type="submit"
-								disabled={busy || !session}
-							>
-								{busy
-									? "Aguarde…"
-									: flow
-										? title
-										: session?.user
-											? "Salvar perfil"
-											: register
-												? "Criar conta"
-												: "Entrar"}
-								<ArrowRight />
-							</button>
-						</form>
-						{flow ? (
-							<button onClick={() => setFlow("")}>Voltar</button>
-						) : (
-							<>
-								{!session?.user && !register && (
-									<a href="/conta/confirmar/">Reenviar confirmação</a>
-								)}
-								{!session?.user && !register && (
-									<button
-										className="mode"
-										onClick={() =>
-											session?.mail
-												? setFlow("forgot")
-												: setMessage(
-														"Envio de e-mail indisponível nesta demonstração.",
-													)
-										}
-									>
-										Esqueci minha senha
-									</button>
-								)}
-								{session?.user && session.mail && !session.user.verified && (
-									<button
-										onClick={() =>
-											run(async () => {
-												await auth("send-verification-email", {
-													email: session.user?.email,
-												});
-												setMessage("Confira sua caixa de entrada.");
-											})
-										}
-									>
-										Reenviar confirmação para poder contribuir
-									</button>
-								)}
-								{session?.user && (
-									<button
-										className="erase"
-										onClick={() => {
-											showSaved(false);
-											setMessage("");
-											setInvalid("");
-											setFlow("delete");
-										}}
-									>
-										Excluir conta
-									</button>
-								)}
-								{profile && (
-									<a
-										className="mode"
-										href={"/@" + encodeURIComponent(profile.username)}
-										onClick={close}
-									>
-										Ver perfil público
-									</a>
-								)}
-								{session?.user ? (
-									<button
-										className="logout"
-										disabled={busy}
-										onClick={() =>
-											run(async () => {
-												await auth("sign-out", {});
-												window.dispatchEvent(new Event("account-change"));
-												version.current++;
-												lastAccount.current = null;
-												setSession({ ...session, user: null });
-												close();
-											})
-										}
-									>
-										<LogOut /> Sair da conta
-									</button>
+								) : flow === "delete" ? (
+									<>
+										<p>
+											Seu perfil, relatos e fotos ficam ocultos agora e suas
+											sessões são encerradas. Entre em até 14 dias para
+											cancelar. Depois, a conta, os salvos, relatos e fotos
+											serão apagados. Lugares aceitos permanecem sem seu nome.
+										</p>
+										<label>
+											Senha atual
+											<input
+												type="password"
+												name="password"
+												required
+												{...fieldAttrs("password")}
+												autoComplete="current-password"
+											/>
+											{fieldError("password")}
+										</label>
+										<label>
+											Digite EXCLUIR para confirmar
+											<input
+												name="confirm"
+												{...fieldAttrs("confirm")}
+												required
+												pattern="EXCLUIR"
+											/>
+											{fieldError("confirm")}
+										</label>
+									</>
+								) : flow === "verify" ? (
+									<p>Confirme o endereço usado para criar a conta.</p>
+								) : session?.user ? (
+									<>
+										<label>
+											Identificador público
+											<input
+												name="username"
+												{...fieldAttrs("username")}
+												autoComplete="username"
+												required
+												readOnly={!!profile}
+												minLength={3}
+												maxLength={20}
+												pattern="[A-Za-z0-9_]{3,20}"
+												defaultValue={profile?.username}
+												placeholder="seu_nome"
+												aria-describedby="username-rule"
+											/>
+											{fieldError("username")}
+										</label>
+										<small id="username-rule">
+											{profile
+												? "Seu identificador é fixo nesta versão."
+												: "De 3 a 20 letras sem acento, números ou sublinhados. O nome é fixo."}
+										</small>
+										<label>
+											Nome de exibição
+											<input
+												name="displayName"
+												{...fieldAttrs("displayName")}
+												required
+												maxLength={50}
+												defaultValue={profile?.displayName ?? ""}
+												placeholder="Como quer aparecer"
+											/>
+											{fieldError("displayName")}
+										</label>
+										<label>
+											Bio
+											<textarea
+												name="bio"
+												{...fieldAttrs("bio")}
+												maxLength={200}
+												rows={3}
+												defaultValue={profile?.bio ?? ""}
+											/>
+											{fieldError("bio")}
+										</label>
+									</>
 								) : (
 									<>
-										<button
-											className="mode"
-											disabled={busy}
-											onClick={() => {
-												mode(!register);
-												setMessage("");
-												setInvalid("");
-											}}
-										>
-											{register ? "Já tenho conta" : "Criar conta com e-mail"}
-										</button>
+										{register && (
+											<>
+												<label>
+													Identificador público
+													<input
+														name="username"
+														{...fieldAttrs("username")}
+														required
+														minLength={3}
+														maxLength={20}
+														pattern="[A-Za-z0-9_]{3,20}"
+														onChange={(e) => setCandidate(e.target.value)}
+														aria-describedby="availability"
+													/>
+													{fieldError("username")}
+												</label>
+												<small id="availability" role="status">
+													{hint ||
+														"De 3 a 20 letras sem acento, números ou sublinhados. O nome é fixo."}
+												</small>
+												<label>
+													Data de nascimento
+													<input
+														type="date"
+														name="birthDate"
+														{...fieldAttrs("birthDate")}
+														autoComplete="bday"
+														required
+														aria-describedby="age-rule"
+													/>
+													{fieldError("birthDate")}
+												</label>
+												<small id="age-rule">
+													Cadastro a partir dos 18 anos. Não guardamos a data de
+													nascimento.
+												</small>
+											</>
+										)}
+										<label>
+											E-mail
+											<input
+												type="email"
+												name="email"
+												{...fieldAttrs("email")}
+												autoComplete="email"
+												required
+												placeholder="voce@exemplo.com"
+											/>
+											{fieldError("email")}
+										</label>
+										<label>
+											Senha
+											<input
+												name="password"
+												{...fieldAttrs("password")}
+												type="password"
+												required
+												autoComplete={
+													register ? "new-password" : "current-password"
+												}
+												minLength={register ? 12 : undefined}
+												maxLength={128}
+												placeholder={
+													register ? "Pelo menos 12 caracteres" : "Sua senha"
+												}
+											/>
+											{fieldError("password")}
+										</label>
 									</>
 								)}
-							</>
-						)}
-						{session?.user && <a href="/conta/">Minha conta</a>}
-						<small className="sandbox">
-							Demonstração local. Use dados de teste. As contas são temporárias.
-						</small>
+								{register && !flow && !session?.user && (
+									<label className="terms">
+										<input
+											type="checkbox"
+											required
+											name="terms"
+											{...fieldAttrs("terms")}
+											value="2026-12-16-rascunho"
+										/>{" "}
+										Aceito os <a href="/termos/">termos de uso</a> e li a{" "}
+										<a href="/privacidade/">política de privacidade</a>.
+										{fieldError("terms")}
+									</label>
+								)}
+								{message && !invalid && <div role="alert">{message}</div>}
+								{saved && <div role="status">Perfil salvo.</div>}
+								<button
+									className="primary"
+									type="submit"
+									disabled={busy || !session}
+								>
+									{busy
+										? "Aguarde…"
+										: flow
+											? title
+											: session?.user
+												? "Salvar perfil"
+												: register
+													? "Criar conta"
+													: "Entrar"}
+									<ArrowRight />
+								</button>
+							</form>
+							{flow ? (
+								<button onClick={() => setFlow("")}>Voltar</button>
+							) : (
+								<>
+									{!session?.user && !register && (
+										<a href="/conta/confirmar/">Reenviar confirmação</a>
+									)}
+									{!session?.user && !register && (
+										<button
+											className="mode"
+											onClick={() =>
+												session?.mail
+													? setFlow("forgot")
+													: setMessage(
+															"Envio de e-mail indisponível nesta demonstração.",
+														)
+											}
+										>
+											Esqueci minha senha
+										</button>
+									)}
+									{session?.user && session.mail && !session.user.verified && (
+										<button
+											onClick={() =>
+												run(async () => {
+													await auth("send-verification-email", {
+														email: session.user?.email,
+													});
+													setMessage("Confira sua caixa de entrada.");
+												})
+											}
+										>
+											Reenviar confirmação para poder contribuir
+										</button>
+									)}
+									{session?.user && (
+										<button
+											className="erase"
+											onClick={() => {
+												showSaved(false);
+												setMessage("");
+												setInvalid("");
+												setFlow("delete");
+											}}
+										>
+											Excluir conta
+										</button>
+									)}
+									{profile && (
+										<a
+											className="mode"
+											href={"/@" + encodeURIComponent(profile.username)}
+											onClick={close}
+										>
+											Ver perfil público
+										</a>
+									)}
+									{session?.user ? (
+										<button
+											className="logout"
+											disabled={busy}
+											onClick={() =>
+												run(async () => {
+													await auth("sign-out", {});
+													window.dispatchEvent(new Event("account-change"));
+													version.current++;
+													lastAccount.current = null;
+													setSession({ ...session, user: null });
+													close();
+												})
+											}
+										>
+											<LogOut /> Sair da conta
+										</button>
+									) : (
+										<>
+											<button
+												className="mode"
+												disabled={busy}
+												onClick={() => {
+													mode(!register);
+													setMessage("");
+													setInvalid("");
+												}}
+											>
+												{register ? "Já tenho conta" : "Criar conta com e-mail"}
+											</button>
+										</>
+									)}
+								</>
+							)}
+							{session?.user && <a href="/conta/">Minha conta</a>}
+							<small className="sandbox">
+								Demonstração local. Use dados de teste. As contas são
+								temporárias.
+							</small>
+						</div>
+						<aside className="account-aside">
+							<div>
+								<h3>O mapa continua aberto</h3>
+								<p>
+									Ver lugares, fotos e relatos não exige cadastro. A conta serve
+									para guardar o que você encontrou e para contar onde já
+									esteve.
+								</p>
+							</div>
+						</aside>
 					</div>
 				</Dialog>
 			)}

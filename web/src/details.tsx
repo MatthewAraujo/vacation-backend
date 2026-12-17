@@ -33,11 +33,14 @@ export function Dialog({
 	close,
 	title,
 	page = false,
+	sheet = false,
 }: {
 	children: ReactNode;
 	close: () => void;
 	title: string;
 	page?: boolean;
+	// Modal que ocupa a área abaixo do cabeçalho: Publicar, Salvos e Conta.
+	sheet?: boolean;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
 	useLayoutEffect(() => {
@@ -60,7 +63,7 @@ export function Dialog({
 		<dialog
 			ref={ref}
 			aria-label={title}
-			className={page ? "page" : undefined}
+			className={page ? "page" : sheet ? "sheet-dialog" : undefined}
 			tabIndex={page ? -1 : undefined}
 			onCancel={(e) => {
 				e.preventDefault();
@@ -74,6 +77,7 @@ export function Dialog({
 				}
 			}}
 			onClick={(e) => {
+				// No sheet, o clique fora cai no cabeçalho visível: também fecha.
 				if (!page && e.target === ref.current) close();
 			}}
 		>

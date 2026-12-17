@@ -10,6 +10,7 @@ import {
 	Trash2,
 	X,
 	Camera,
+	Lock,
 } from "lucide-react";
 import L from "leaflet";
 import { basemap } from "./basemap";
@@ -75,7 +76,12 @@ const decisionNames: Record<string, string> = {
 	sensitive: "Marcado como área sensível",
 	unsensitive: "Área sensível desmarcada",
 };
-type Duplicate = { id: string; name: string; context: string; pending: boolean };
+type Duplicate = {
+	id: string;
+	name: string;
+	context: string;
+	pending: boolean;
+};
 class RequestError extends Error {
 	constructor(
 		message: string,
@@ -250,8 +256,8 @@ function Sensitive({ place }: { place: Place }) {
 		<div className="moderator-note">
 			{info.exact && (
 				<p>
-					Área sensível. Ponto exato, só para moderadores:{" "}
-					{info.exact.latitude}, {info.exact.longitude}
+					Área sensível. Ponto exato, só para moderadores: {info.exact.latitude}
+					, {info.exact.longitude}
 				</p>
 			)}
 			<button
@@ -316,12 +322,16 @@ export function Community() {
 		<>
 			<button
 				className="nav-link"
+				aria-current={state?.action.type === "mine" ? "page" : undefined}
 				aria-label="Salvos e contribuições"
 				onClick={() => open({ type: "mine" })}
 			>
 				Salvos
 			</button>
-			<button className="accent new-post" onClick={() => open({ type: "write" })}>
+			<button
+				className="accent new-post"
+				onClick={() => open({ type: "write" })}
+			>
 				<Plus />
 				Publicar
 			</button>
@@ -331,8 +341,12 @@ export function Community() {
 				</Dialog>
 			)}
 			{state && (
-				<Dialog close={close} title="Contribuições">
-					<div className="contribute">
+				<Dialog close={close} title="Contribuições" sheet>
+					<div
+						className={
+							"contribute" + (state.action.type === "mine" ? " library" : "")
+						}
+					>
 						{state.action.type === "mine" ? (
 							<Library mine={state.mine} go={go} />
 						) : state.action.type === "review" ||
@@ -379,8 +393,7 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 						{x.kind === "place" ? <MapPin /> : <Camera />}
 						{x.name}
 						{x.placeStatus === "pending" && " · aguardando aprovação do lugar"}
-						{x.placeStatus === "refused" &&
-							" · lugar recusado, escolha outro"}
+						{x.placeStatus === "refused" && " · lugar recusado, escolha outro"}
 						{x.removed && " · removida: " + x.removed.title}
 					</button>
 					{saved && (
@@ -401,62 +414,64 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 		);
 	}
 	return (
-		<>
-			<h2>Minha área</h2>
-			<div className="actions">
-				{[
-					"Salvos",
-					"Publicações",
-					"Sugestões",
-					...(mine.moderator ? ["Moderação"] : []),
-				].map((t) => (
-					<button key={t} aria-pressed={tab === t} onClick={() => choose(t)}>
-						{t}
-					</button>
-				))}
-			</div>
-			{warning}
-			{tab === "Salvos" && (
-				<>
-					<SavedMap items={items.saved} go={go} />
-					<h3>Lugares</h3>
-					{links(
-						items.saved.filter((x) => x.kind === "place"),
-						true,
-					)}
-					<h3>Publicações</h3>
-					{links(
-						items.saved.filter((x) => x.kind === "post"),
-						true,
-					)}
-				</>
-			)}
-			{tab === "Publicações" && links(items.posts)}
-			{tab === "Sugestões" &&
-				(items.suggestions.length ? (
-					items.suggestions.map((x) => (
-						<p key={x.id}>
-							{x.name} ·{" "}
-							{x.outcome === "merge" ? (
-								<button onClick={() => go("places/" + x.target)}>
-									Unida a um lugar existente · Ver lugar
-								</button>
-							) : x.outcome === "approve" ? (
-								<button onClick={() => go("places/" + x.target)}>
-									Aprovada · Ver lugar
-								</button>
-							) : x.outcome ? (
-								"Encerrada"
-							) : (
-								"Aguardando revisão"
-							)}
-						</p>
-					))
-				) : (
-					<p>Você ainda não enviou sugestões.</p>
-				))}
-			{tab === "Publicações" &&
-				items.posts.some((x) => x.removed) && (
+		<div className={"library-body" + (tab === "Salvos" ? " with-map" : "")}>
+			<div className="library-list">
+				<h2>Minha área</h2>
+				<p className="private-note">
+					<Lock /> Só você vê esta área
+				</p>
+				<div className="tabs" role="group" aria-label="Seções">
+					{[
+						"Salvos",
+						"Publicações",
+						"Sugestões",
+						...(mine.moderator ? ["Moderação"] : []),
+					].map((t) => (
+						<button key={t} aria-pressed={tab === t} onClick={() => choose(t)}>
+							{t}
+						</button>
+					))}
+				</div>
+				{warning}
+				{tab === "Salvos" && (
+					<>
+						<h3>Lugares</h3>
+						{links(
+							items.saved.filter((x) => x.kind === "place"),
+							true,
+						)}
+						<h3>Publicações</h3>
+						{links(
+							items.saved.filter((x) => x.kind === "post"),
+							true,
+						)}
+					</>
+				)}
+				{tab === "Publicações" && links(items.posts)}
+				{tab === "Sugestões" &&
+					(items.suggestions.length ? (
+						items.suggestions.map((x) => (
+							<p key={x.id}>
+								{x.name} ·{" "}
+								{x.outcome === "merge" ? (
+									<button onClick={() => go("places/" + x.target)}>
+										Unida a um lugar existente · Ver lugar
+									</button>
+								) : x.outcome === "approve" ? (
+									<button onClick={() => go("places/" + x.target)}>
+										Aprovada · Ver lugar
+									</button>
+								) : x.outcome ? (
+									"Encerrada"
+								) : (
+									"Aguardando revisão"
+								)}
+							</p>
+						))
+					) : (
+						<p>Você ainda não enviou sugestões.</p>
+					))}
+				{tab === "Publicações" && items.posts.some((x) => x.removed) && (
 					<div role="note">
 						{items.posts
 							.filter((x) => x.removed)
@@ -468,10 +483,16 @@ function Library({ mine, go }: { mine: Mine; go: (s: string) => void }) {
 							))}
 					</div>
 				)}
-			{tab === "Moderação" && (
-				<Queue mine={items} busy={busy} act={act} go={go} />
+				{tab === "Moderação" && (
+					<Queue mine={items} busy={busy} act={act} go={go} />
+				)}
+			</div>
+			{tab === "Salvos" && (
+				<div className="library-map">
+					<SavedMap items={items.saved} go={go} />
+				</div>
 			)}
-		</>
+		</div>
 	);
 }
 
@@ -587,7 +608,9 @@ function Queue({
 								)}
 								{actions.map((a) => (
 									<button
-										disabled={busy || (a !== "dismiss" && needsRule && !rules[r.id])}
+										disabled={
+											busy || (a !== "dismiss" && needsRule && !rules[r.id])
+										}
 										key={a}
 										onClick={() =>
 											act("moderate", {
@@ -613,7 +636,11 @@ function Queue({
 											key={d.id}
 											disabled={busy}
 											onClick={() =>
-												act("moderate", { id: r.id, action: "merge", into: d.id })
+												act("moderate", {
+													id: r.id,
+													action: "merge",
+													into: d.id,
+												})
 											}
 										>
 											Unir a {d.name}
@@ -641,7 +668,12 @@ function Queue({
 						) : (
 							<button
 								disabled={busy}
-								aria-label={"Desfazer: " + (decisionNames[a.action] ?? a.action) + " " + a.name}
+								aria-label={
+									"Desfazer: " +
+									(decisionNames[a.action] ?? a.action) +
+									" " +
+									a.name
+								}
 								onClick={() => act("undo", { id: a.id })}
 							>
 								Desfazer
@@ -665,7 +697,12 @@ function SavedMap({ items, go }: { items: Item[]; go: (r: string) => void }) {
 	const places = useMemo(() => {
 		const seen = new Map<
 			string,
-			{ placeId: string; placeName: string; latitude: number; longitude: number }
+			{
+				placeId: string;
+				placeName: string;
+				latitude: number;
+				longitude: number;
+			}
 		>();
 		for (const x of items)
 			if (x.placeId && x.latitude !== undefined && !seen.has(x.placeId))
@@ -687,11 +724,11 @@ function SavedMap({ items, go }: { items: Item[]; go: (r: string) => void }) {
 		L.tileLayer(basemap.url, { maxZoom: basemap.maxZoom }).addTo(map);
 		for (const p of places)
 			L.circleMarker([p.latitude, p.longitude], {
-				radius: 9,
-				color: "#04624f",
-				fillColor: "#14a37f",
-				fillOpacity: 0.9,
-				weight: 2,
+				radius: 11,
+				color: "#fff",
+				fillColor: "#B0126B",
+				fillOpacity: 1,
+				weight: 2.5,
 			})
 				.bindTooltip(p.placeName)
 				.on("click", () => open.current("places/" + p.placeId))
@@ -738,7 +775,7 @@ function Pin({ place }: { place?: Place }) {
 		function mark(a: number, b: number) {
 			point?.remove();
 			point = L.circleMarker([a, b], {
-				color: "#06735c",
+				color: "#B0126B",
 				fillOpacity: 0.8,
 			}).addTo(map);
 		}
@@ -762,8 +799,8 @@ function Pin({ place }: { place?: Place }) {
 				aria-label="Clique no mapa ou informe coordenadas"
 			/>
 			<small>
-				© <a href={basemap.credit.href}>{basemap.credit.label}</a> ·
-				Selecione o ponto público ou informe as coordenadas.
+				© <a href={basemap.credit.href}>{basemap.credit.label}</a> · Selecione o
+				ponto público ou informe as coordenadas.
 			</small>
 			<div className="coords">
 				<label>
@@ -900,8 +937,8 @@ function ReviewForm({
 			{duplicates.length > 0 && (
 				<div role="alert">
 					<p>
-						Já existe um lugar com nome parecido a até 50 m. Confira se não é
-						o mesmo:
+						Já existe um lugar com nome parecido a até 50 m. Confira se não é o
+						mesmo:
 					</p>
 					<ul>
 						{duplicates.map((d) => (
