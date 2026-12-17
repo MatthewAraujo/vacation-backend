@@ -6,25 +6,24 @@ import {
 	Search,
 	X,
 	MapPin,
-	Layers,
 	Image as ImageIcon,
-	GalleryVerticalEnd,
-	ChevronDown,
 	Landmark,
-	Waves,
-	Trees,
-	Building2,
+	Umbrella,
+	Leaf,
+	Utensils,
 	Palette,
-	Check,
 	Coffee,
 	LayoutGrid,
-	List,
-	Info,
 	Map as MapIcon,
 	ArrowLeft,
 	Compass,
 	SlidersHorizontal,
 	Bookmark,
+	Star,
+	TreePine,
+	BedDouble,
+	Footprints,
+	Castle,
 } from "lucide-react";
 import { MapView, type Controls } from "./MapView";
 import { Dialog, Details } from "./details";
@@ -41,8 +40,7 @@ import {
 	type Result,
 	type Sort,
 } from "./model";
-import "@fontsource-variable/dm-sans/index.css";
-import "@fontsource-variable/manrope/index.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
 
@@ -121,7 +119,7 @@ function SearchBox({ select }: { select: (p: Result) => void }) {
 			<Search />
 			<input
 				ref={ref}
-				placeholder="Busque países, cidades ou lugares"
+				placeholder="País, cidade, bairro ou lugar"
 				role="combobox"
 				aria-label="Buscar no mapa"
 				maxLength={256}
@@ -222,7 +220,22 @@ function SearchBox({ select }: { select: (p: Result) => void }) {
 		</div>
 	);
 }
-const icons = [Trees, Building2, Palette, Landmark, Waves, Coffee];
+const icons: Record<string, typeof Leaf> = {
+	nature: Leaf,
+	architecture: Landmark,
+	culture: Palette,
+	history: Castle,
+	beach: Umbrella,
+	cafes: Coffee,
+	food: Utensils,
+	sights: Star,
+	parks: TreePine,
+	stays: BedDouble,
+	trails: Footprints,
+	hidden: Compass,
+};
+// Categorias à mostra sobre o mapa, como no canvas; as demais ficam em Filtros.
+const quick = ["nature", "food", "culture", "architecture", "beach", "trails", "hidden"];
 // Anos de hoje (calendário de Brasília) até 1950, para o filtro de ano da experiência.
 const thisYear = Number(
 	new Intl.DateTimeFormat("en-CA", {
@@ -233,6 +246,28 @@ const thisYear = Number(
 const years = Array.from({ length: thisYear - 1949 }, (_, i) =>
 	String(thisYear - i),
 );
+function Chip({
+	id,
+	filter,
+	change,
+}: {
+	id: string;
+	filter: Filter;
+	change: (f: Filter) => void;
+}) {
+	const Icon = icons[id] ?? MapPin;
+	const on = filter.category === id;
+	return (
+		<button
+			className="chip"
+			aria-pressed={on}
+			onClick={() => change({ ...filter, category: on ? "" : id })}
+		>
+			<Icon />
+			<span>{categories[id]}</span>
+		</button>
+	);
+}
 function Filters({
 	filter,
 	change,
@@ -241,83 +276,81 @@ function Filters({
 	change: (f: Filter) => void;
 }) {
 	const [open, toggle] = useState(false);
-	const label = [
-		categories[filter.category] ?? "Categorias",
-		filter.year,
-		filter.few && "até 3 registros",
-	]
-		.filter(Boolean)
-		.join(" · ");
+	const opener = useRef<HTMLButtonElement>(null);
+	const extra = [filter.year, filter.few && "até 3 registros"].filter(Boolean);
+	function close() {
+		toggle(false);
+		opener.current?.focus();
+	}
 	return (
 		<div
-			className="filter"
+			className="chips"
 			onKeyDown={(e) => {
-				if (e.key === "Escape") {
-					toggle(false);
-					e.currentTarget.querySelector("button")?.focus();
+				if (e.key === "Escape" && open) {
+					e.stopPropagation();
+					close();
 				}
-			}}
-			onBlur={(e) => {
-				if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
 			}}
 		>
-			<button
-				aria-expanded={open}
-				aria-label={label}
-				className={
-					"select " +
-					(filter.category || filter.year || filter.few ? "selected" : "")
-				}
-				onClick={() => toggle(!open)}
-			>
-				<SlidersHorizontal />
-				<span>{label}</span>
-				<ChevronDown size={15} />
-			</button>
+			<div className="chip-row">
+				{quick
+					.filter((id) => categories[id])
+					.map((id) => (
+						<Chip key={id} id={id} filter={filter} change={change} />
+					))}
+				<button
+					ref={opener}
+					className="chip dark"
+					aria-expanded={open}
+					onClick={() => toggle(!open)}
+				>
+					<SlidersHorizontal />
+					<span>Filtros</span>
+					{extra.length > 0 && (
+						<>
+							<span className="sr-only">{" · " + extra.join(" · ")}</span>
+							<b aria-hidden="true">{extra.length}</b>
+						</>
+					)}
+				</button>
+			</div>
 			{open && (
-				<div className="popover">
-					{["", ...Object.keys(categories)].map((id, i) => {
-						const Icon = i ? (icons[i - 1] ?? MapPin) : Layers;
-						return (
-							<button
-								key={id}
-								aria-pressed={filter.category === id}
-								onMouseDown={(e) => e.preventDefault()}
-								onClick={() => {
-									change({ ...filter, category: id });
-									toggle(false);
-									document.querySelector<HTMLButtonElement>(".select")?.focus();
-								}}
-							>
-								<Icon />
-								{categories[id] ?? "Todas as categorias"}
-								{filter.category === id && <Check />}
-							</button>
-						);
-					})}
-					<div className="more-filters">
-						<label>
-							Ano da experiência
-							<select
-								value={filter.year}
-								onChange={(e) => change({ ...filter, year: e.target.value })}
-							>
-								<option value="">Qualquer ano</option>
-								{years.map((y) => (
-									<option key={y}>{y}</option>
-								))}
-							</select>
-						</label>
-						<label className="check">
-							<input
-								type="checkbox"
-								checked={filter.few}
-								onChange={(e) => change({ ...filter, few: e.target.checked })}
-							/>
-							Só lugares com até 3 registros
-						</label>
+				<section className="filter-panel" aria-label="Todos os filtros">
+					<h2>Filtrar o mapa</h2>
+					<div className="chip-wrap">
+						{Object.keys(categories).map((id) => (
+							<Chip key={id} id={id} filter={filter} change={change} />
+						))}
 					</div>
-				</div>
+					<label className="field-row">
+						Ano da experiência
+						<select
+							value={filter.year}
+							onChange={(e) => change({ ...filter, year: e.target.value })}
+						>
+							<option value="">Qualquer ano</option>
+							{years.map((y) => (
+								<option key={y}>{y}</option>
+							))}
+						</select>
+					</label>
+					<label className="check">
+						<input
+							type="checkbox"
+							checked={filter.few}
+							onChange={(e) => change({ ...filter, few: e.target.checked })}
+						/>
+						Só lugares com até 3 registros
+					</label>
+					<div className="panel-actions">
+						<button className="ghost" onClick={() => change(noFilter)}>
+							Limpar
+						</button>
+						<button className="accent" onClick={close}>
+							Ver resultado
+						</button>
+					</div>
+				</section>
 			)}
 		</div>
 	);
@@ -356,11 +389,12 @@ function App() {
 	const [loading, load] = useState(true),
 		[failed, fail] = useState(false),
 		[retry, refresh] = useState(0);
-	const [expanded, expand] = useState(false),
-		[gallery, toggle] = useState(false),
-		[list, layout] = useState(false),
+	const [gallery, toggle] = useState(false),
 		[hover, highlight] = useState(""),
+		[region, name] = useState(""),
 		[route, setRoute] = useState(path);
+	// Mundo e país: faixa de registros sob o mapa. Cidade e lugar: coluna à esquerda.
+	const wide = (view?.zoom ?? 0) < 5;
 	const controls = useRef<Controls | null>(null),
 		panel = useRef<HTMLDivElement>(null),
 		pending = useRef<AbortController | null>(null);
@@ -384,6 +418,7 @@ function App() {
 	function center(p: Result) {
 		toggle(false);
 		setCell(undefined);
+		if (p.kind !== "place") name(p.name);
 		if (p.kind === "place") navigate("places/" + p.id);
 		else
 			controls.current?.go(
@@ -464,7 +499,6 @@ function App() {
 	function select(m: Marker) {
 		if (m.cell) {
 			setCell(m.cell);
-			expand(false);
 			toggle(true);
 			requestAnimationFrame(() =>
 				document.querySelector<HTMLButtonElement>(".back")?.focus(),
@@ -481,8 +515,11 @@ function App() {
 		setCell(undefined);
 		controls.current?.world();
 		toggle(false);
-		expand(false);
+		name("");
 	}
+	useEffect(() => {
+		if (wide) name("");
+	}, [wide]);
 	return (
 		<>
 			<header>
@@ -492,35 +529,23 @@ function App() {
 					aria-label="Vacation, voltar ao mundo"
 				>
 					<img src="/mark.svg" alt="" />
-					Vacation
+					<span>Vacation</span>
 				</button>
-				<div className="tools">
-					<SearchBox select={center} />
-					<Filters
-						filter={filter}
-						change={(f) => {
-							setCell(undefined);
-							setFilter(f);
-						}}
-					/>
-				</div>
-				<div className="account-nav">
+				<SearchBox select={center} />
+				<nav aria-label="Principal" className="main-nav">
 					<button
-						className="about"
-						aria-label="Sobre o Vacation"
-						onClick={() => navigate("sobre")}
+						className="nav-link"
+						aria-current={route ? undefined : "page"}
+						onClick={() => route && close()}
 					>
-						<Info />
-						<span>Sobre</span>
+						Explorar
 					</button>
 					<Community />
-					<Account />
-				</div>
+				</nav>
+				<Account />
 			</header>
 			<main
-				className={
-					(expanded ? "expanded " : "") + (gallery ? "gallery-active" : "")
-				}
+				className={(wide ? "at-wide " : "at-close ") + (gallery ? "gallery-active" : "")}
 			>
 				<MapView
 					onMove={move}
@@ -530,68 +555,66 @@ function App() {
 					view={view}
 					onSelect={select}
 					highlight={hover}
-					expanded={expanded}
-					toggleExpand={() => expand(!expanded)}
+					about={() => navigate("sobre")}
+				/>
+				<Filters
+					filter={filter}
+					change={(f) => {
+						setCell(undefined);
+						setFilter(f);
+					}}
 				/>
 				<section className="gallery" aria-label="Registros no mapa">
 					<div className="gallery-top">
-						<div>
-							{cell && (
-								<button className="back" onClick={() => setCell(undefined)}>
-									<ArrowLeft /> Toda a área
-								</button>
-							)}
-							<h1>{cell ? "Neste grupo" : "Registros no mapa"}</h1>
-							<div role="status" className="summary">
-								{loading
-									? "Carregando…"
-									: failed
-										? "Falha na consulta"
-										: plural(data.total, "registro", "registros") +
-											" em " +
-											plural(data.places, "lugar", "lugares")}
-							</div>
-						</div>
-						<div className="list-tools">
-							<label className="sort">
-								Ordenar por
-								<select
-									value={sort}
-									onChange={(e) => setSort(e.target.value as Sort)}
-								>
-									<option value="recent">Mais recentes</option>
-									<option value="saved">Mais salvos</option>
-								</select>
-							</label>
-							<div className="layout">
-							<button
-								aria-label="Grade"
-								aria-pressed={!list}
-								onClick={() => layout(false)}
-							>
-								<LayoutGrid />
+						{cell && (
+							<button className="back" onClick={() => setCell(undefined)}>
+								<ArrowLeft /> Toda a área
 							</button>
-							<button
-								aria-label="Lista"
-								aria-pressed={list}
-								onClick={() => layout(true)}
+						)}
+						<h1>
+							{cell
+								? "Neste grupo"
+								: wide
+									? "O mundo, visto por quem esteve em cada lugar"
+									: region || "Nesta área do mapa"}
+						</h1>
+						<div className="gallery-meta">
+							<p role="status" className="summary">
+								{loading ? (
+									"Carregando…"
+								) : failed ? (
+									"Falha na consulta"
+								) : (
+									<>
+										<strong>
+											{plural(data.total, "registro", "registros")} em{" "}
+											{plural(data.places, "lugar", "lugares")}
+										</strong>
+										{wide && " nesta região do mapa. Explore sem criar conta."}
+									</>
+								)}
+							</p>
+							<select
+								className="sort"
+								aria-label="Ordenar por"
+								value={sort}
+								onChange={(e) => setSort(e.target.value as Sort)}
 							>
-								<List />
-							</button>
-							</div>
+								<option value="recent">Mais recentes</option>
+								<option value="saved">Mais salvos</option>
+							</select>
 						</div>
 					</div>
 					<div className="scroll" ref={panel}>
 						{!loading && (failed || !data.items.length) && (
 							<div className="notice">
-								<Compass size={32} />
 								<h2>
 									{failed
 										? "Não foi possível carregar"
 										: "Nenhum registro nesta área"}
 								</h2>
 								<button
-									className="primary"
+									className="outline"
 									onClick={() =>
 										failed
 											? refresh(retry + 1)
@@ -608,7 +631,7 @@ function App() {
 								</button>
 							</div>
 						)}
-						<div className={"cards " + (list ? "list" : "")}>
+						<div className="cards">
 							{data.items.map((item) => (
 								<a
 									key={item.kind + item.id}
@@ -631,27 +654,30 @@ function App() {
 											src={item.cover}
 											loading="lazy"
 										/>
-										{item.kind === "archive" ? (
-											<span className="archive">
-												<ImageIcon />
-												Acervo
-											</span>
-										) : (
-											<span className="community">
-												<Bookmark />
-												{item.saves}
-												<span className="sr-only">
-													{item.saves === 1 ? " pessoa salvou" : " pessoas salvaram"}
-												</span>
-											</span>
-										)}
+										<span className="badge">
+											{item.kind === "archive" ? (
+												<>
+													<ImageIcon />
+													Acervo
+												</>
+											) : (
+												<>
+													<Bookmark />
+													{item.saves}
+													<span className="sr-only">
+														{item.saves === 1
+															? " pessoa salvou"
+															: " pessoas salvaram"}
+													</span>
+												</>
+											)}
+										</span>
 									</div>
 									<div className="caption">
+										{item.title && (
+											<span className="place-name">{item.name}</span>
+										)}
 										<h2>{item.title ?? item.name}</h2>
-										<p className="location">
-											<MapPin />
-											{item.title ? item.name : item.context}
-										</p>
 										<p className="meta">
 											{item.kind === "post"
 												? "@" +
@@ -659,50 +685,27 @@ function App() {
 													(item.experienceDate
 														? " · " + item.experienceDate
 														: "")
-												: item.attribution?.credit}
+												: item.context}
 										</p>
+										{item.kind === "archive" && item.attribution && (
+											<p className="meta">{item.attribution.credit}</p>
+										)}
 									</div>
 								</a>
 							))}
 						</div>
 						{data.nextOffset !== null && (
-							<button className="load" disabled={loading} onClick={more}>
+							<button
+								className="load outline"
+								disabled={loading}
+								onClick={more}
+							>
 								Carregar mais registros
 							</button>
 						)}
 					</div>
 				</section>
-				{!gallery && (
-					<div className="peek" aria-label="Prévia dos registros">
-						{!loading &&
-							data.items.slice(0, 6).map((i) => (
-								<a key={i.kind + i.id} href={"#/" + target(i)}>
-									<img src={i.cover} alt="" />
-									<div>
-										<strong>{i.title ?? i.name}</strong>
-										<small>{i.title ? i.name : i.context}</small>
-										<small>
-											{i.kind === "archive" ? "Acervo" : "@" + i.username}
-										</small>
-									</div>
-								</a>
-							))}
-						{!loading && !data.items.length && (
-							<button onClick={() => toggle(true)}>
-								{failed
-									? "Falha ao carregar. Ver galeria"
-									: "Sem registros na área. Ver opções"}
-							</button>
-						)}
-					</div>
-				)}
-				<button
-					className="switch"
-					onClick={() => {
-						expand(false);
-						toggle(!gallery);
-					}}
-				>
+				<button className="switch" onClick={() => toggle(!gallery)}>
 					{gallery ? <MapIcon /> : <LayoutGrid />}
 					{gallery ? "Ver mapa" : "Galeria"}
 				</button>
@@ -717,8 +720,9 @@ function App() {
 							<h2>Sobre o Vacation</h2>
 							<p>
 								Descubra lugares pelas fotos de quem esteve lá. Mova o mapa ou
-								pesquise um destino. Os números agrupam publicações da
-								comunidade em verde e lugares de acervo em azul.
+								pesquise um destino. Os números mostram quantos
+								registros há em cada ponto: publicações da comunidade e fotos de
+								acervo.
 							</p>
 							<p>
 								A demonstração usa fotos do Wikimedia Commons. Abra cada lugar

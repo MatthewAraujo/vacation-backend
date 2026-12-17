@@ -315,19 +315,15 @@ export function Community() {
 	return (
 		<>
 			<button
-				className="new-post"
-				aria-label="Publicar"
-				title="Publicar"
-				onClick={() => open({ type: "write" })}
-			>
-				<Plus />
-			</button>
-			<button
+				className="nav-link"
 				aria-label="Salvos e contribuições"
-				title="Salvos e contribuições"
 				onClick={() => open({ type: "mine" })}
 			>
-				<Bookmark />
+				Salvos
+			</button>
+			<button className="accent new-post" onClick={() => open({ type: "write" })}>
+				<Plus />
+				Publicar
 			</button>
 			{error && (
 				<Dialog close={close} title="Erro">

@@ -1,23 +1,8 @@
 .account-nav,
-.account-trigger,
 .account {
 	display: flex;
 	align-items: center;
 	gap: 18px;
-}
-.account-trigger {
-	background: var(--teal);
-	color: white;
-	border-radius: 12px;
-	padding: 11px 15px;
-	gap: 7px;
-	font-size: 14px;
-}
-.account-trigger span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	max-width: 120px;
 }
 dialog:has(.account) {
 	width: min(93vw, 420px);
@@ -82,14 +67,8 @@ dialog:has(.account) {
 	.account-nav {
 		gap: 10px;
 	}
-	.account-trigger span {
-		max-width: 70px;
-	}
 }
 @media (max-width: 760px) {
-	.account-trigger {
-		padding: 8px 12px;
-	}
 	.account-nav .about span {
 		display: none;
 	}
@@ -106,9 +85,6 @@ dialog:has(.account) {
 @media (min-width: 761px) and (max-width: 940px) {
 	.tools {
 		width: 48vw;
-	}
-	.account-trigger span {
-		max-width: 56px;
 	}
 }
 .account .terms {

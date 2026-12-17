@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { Globe2, Minus, Plus, Maximize, Minimize } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { basemap } from "./basemap";
 import type { Bounds, Card, Marker, Point } from "./model";
 
@@ -31,9 +31,23 @@ type Props = {
 	controls: React.RefObject<Controls | null>;
 	onSelect: (m: Marker) => void;
 	highlight: string;
-	expanded: boolean;
-	toggleExpand: () => void;
+	about: () => void;
 };
+// Régua de profundidade do canvas: cada nível é uma faixa de zoom do mapa.
+// [rótulo, zoom a partir do qual o nível vale, zoom ao escolher o nível]
+const levels = [
+	["Mundo", 0, 0],
+	["País", 4, 5],
+	["Cidade", 9, 11],
+	["Lugar", 14, 15],
+] as const;
+function level(zoom: number) {
+	let n = 0;
+	levels.forEach(([, z], i) => {
+		if (zoom >= z) n = i;
+	});
+	return n;
+}
 export function MapView({
 	onMove,
 	markers,
@@ -42,8 +56,7 @@ export function MapView({
 	controls,
 	onSelect,
 	highlight,
-	expanded,
-	toggleExpand,
+	about,
 }: Props) {
 	const ref = useRef<HTMLDivElement>(null),
 		map = useRef<L.Map | null>(null);
@@ -98,9 +111,9 @@ export function MapView({
 						interactive: false,
 						coordsToLatLng: (xy) => L.latLng(xy[1], xy[0] + shift),
 						style: {
-							color: "#fafcf5",
+							color: "#C9D7E0",
 							weight: 1,
-							fillColor: "#e9edda",
+							fillColor: "#F6F3EA",
 							fillOpacity: 1,
 						},
 					}).addTo(layers);
@@ -179,24 +192,28 @@ export function MapView({
 						.join(", ")
 				: (card?.name ?? "Ver lugar");
 			const node = document.createElement("span");
-			node.className =
-				"pin " +
-				(pin.kind === "community" || pin.publicPostCount ? "green" : "blue");
-			if (card) {
+			const count = isGroup
+				? (pin.publicPostCount ?? 0) + (pin.archivePlaceCount ?? 0)
+				: (pin.publicPostCount ?? 1);
+			// Mundo e país: discos numerados. Cidade e lugar: miniatura da foto.
+			const photo = view.zoom >= 5 && !isGroup && card;
+			node.className = photo ? "pin photo-pin" : "pin disc";
+			if (photo) {
 				const img = document.createElement("img");
 				img.src = card.cover;
 				img.alt = "";
 				node.append(img);
+				if (pin.publicPostCount && pin.publicPostCount > 1) {
+					const b = document.createElement("b");
+					b.dataset.n = String(pin.publicPostCount);
+					node.append(b);
+				}
+			} else {
+				const d = Math.round(26 + 5 * Math.log2(Math.max(1, count)));
+				node.style.setProperty("--d", d + "px");
+				// Número desenhado pelo CSS: o nome acessível já descreve o ponto.
+				node.dataset.n = String(count);
 			}
-			const count = document.createElement("b");
-			if (isGroup)
-				count.textContent = [pin.publicPostCount, pin.archivePlaceCount]
-					.filter(Boolean)
-					.join(" · ");
-			else if (pin.publicPostCount)
-				count.textContent = String(pin.publicPostCount);
-			node.append(count);
-			if (!card) node.classList.add("no-image");
 			const lng =
 				pin.longitude +
 				360 * Math.round((m.getCenter().lng - pin.longitude) / 360);
@@ -220,7 +237,7 @@ export function MapView({
 			if (anchor.distanceTo(pos) > 0)
 				L.polyline([[pin.latitude, lng], m.layerPointToLatLng(anchor)], {
 					weight: 1.5,
-					color: "#427c94",
+					color: "#10233A",
 					interactive: false,
 				}).addTo(group);
 			const icon = L.divIcon({
@@ -269,34 +286,40 @@ export function MapView({
 				role="region"
 				aria-label="Mapa-múndi. Use as setas e as teclas mais e menos."
 			/>
-			<div className="map-actions">
-				<button onClick={() => controls.current?.world()}>
-					<Globe2 /> Mundo
-				</button>
-				<button
-					className="expand"
-					aria-label={expanded ? "Mostrar galeria" : "Ampliar mapa"}
-					onClick={toggleExpand}
-				>
-					{expanded ? <Minimize /> : <Maximize />}
-				</button>
-			</div>
-			<div className="zoom">
-				<button aria-label="Aproximar" onClick={() => map.current?.zoomIn()}>
-					<Plus />
-				</button>
+			<nav aria-label="Profundidade do mapa" className="ruler">
 				<button aria-label="Afastar" onClick={() => map.current?.zoomOut()}>
 					<Minus />
 				</button>
-			</div>
-			<div className="legend">
-				<span>Comunidade</span>
-				<span>Acervo</span>
-			</div>
+				<ol>
+					{levels.map(([label, , z], i) => (
+						<li key={label}>
+							<button
+								aria-current={level(view?.zoom ?? 0) === i ? "true" : undefined}
+								onClick={() => {
+									const m = map.current;
+									if (!m) return;
+									if (i === 0) controls.current?.world();
+									else m.setZoom(z, { animate: false });
+								}}
+							>
+								<span aria-hidden="true" className="dot" />
+								{label}
+							</button>
+						</li>
+					))}
+				</ol>
+				<button aria-label="Aproximar" onClick={() => map.current?.zoomIn()}>
+					<Plus />
+				</button>
+			</nav>
 			{tileError && (
 				<small className="tile-error">Mapa detalhado indisponível</small>
 			)}
 			<div className="source">
+				<button onClick={about} aria-label="Sobre o Vacation">
+					Sobre
+				</button>{" "}
+				·{" "}
 				<a
 					href="https://www.naturalearthdata.com/"
 					target="_blank"

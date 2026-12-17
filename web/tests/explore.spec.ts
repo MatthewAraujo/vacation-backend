@@ -14,8 +14,12 @@ async function audit(page: Page) {
 test("desktop, filter, keyboard, credit and focus return", async ({ page }) => {
 	await explore(page);
 	await audit(page);
-	await page.getByRole("button", { name: "Categorias" }).click();
+	// As categorias principais ficam em botões sobre o mapa, como no canvas.
 	await page.getByRole("button", { name: "Praias" }).click();
+	await expect(page.getByRole("button", { name: "Praias" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
 	await expect(page.locator(".card")).toHaveCount(1);
 	const beach = page.locator(".card");
 	await beach.focus();
@@ -25,8 +29,8 @@ test("desktop, filter, keyboard, credit and focus return", async ({ page }) => {
 	await audit(page);
 	await page.keyboard.press("Escape");
 	await expect(beach).toBeFocused();
-	await page.getByRole("button", { name: "Lista", exact: true }).click();
-	await expect(page.locator(".cards")).toHaveClass(/list/);
+	await page.getByRole("button", { name: "Praias" }).click();
+	await expect(page.locator(".card")).toHaveCount(20);
 });
 test("Rio search and zoom preserve the map while opening a place", async ({
 	page,
@@ -125,7 +129,6 @@ test("delayed results cannot replace a later filter", async ({ page }) => {
 			await route.fulfill({ response });
 		},
 	);
-	await page.getByRole("button", { name: "Categorias" }).click();
 	const slow = page.waitForRequest(/feed.*categoryId=nature/);
 	await page.getByRole("button", { name: "Natureza" }).click();
 	await slow;
@@ -171,9 +174,14 @@ test("public post with a partial date, photos and a link back to its place", asy
 });
 test("empty result is distinct from a transport error", async ({ page }) => {
 	await explore(page);
-	await page.getByRole("button", { name: "Categorias" }).click();
+	// Cafés não está entre os botões do mapa: fica no painel de filtros.
+	await page.getByRole("button", { name: "Filtros" }).click();
 	await page.getByRole("button", { name: "Cafés" }).click();
 	await expect(page.getByText("Nenhum registro nesta área")).toBeVisible();
+	await page.getByRole("button", { name: "Ver resultado" }).click();
+	await expect(
+		page.getByRole("button", { name: "Filtros", exact: true }),
+	).toBeFocused();
 	await page.getByText("Limpar filtros").click();
 	await expect(page.locator(".card")).toHaveCount(20);
 });
@@ -199,7 +207,7 @@ test("ano, até 3 registros e ordem mudam mapa e lista juntos", async ({
 	await explore(page);
 	const pins = page.locator('.pin-holder[data-place]:not([data-place=""])');
 	await expect(pins).toHaveCount(21);
-	await page.getByRole("button", { name: "Categorias" }).click();
+	await page.getByRole("button", { name: "Filtros" }).click();
 	const year = page.waitForRequest(/map\?.*year=2024/);
 	await page.getByLabel("Ano da experiência").selectOption("2024");
 	await year;
@@ -213,7 +221,7 @@ test("ano, até 3 registros e ordem mudam mapa e lista juntos", async ({
 	await expect(pins).toHaveCount(21);
 	await page.keyboard.press("Escape");
 	await expect(
-		page.getByRole("button", { name: "Categorias · até 3 registros" }),
+		page.getByRole("button", { name: "Filtros · até 3 registros" }),
 	).toBeVisible();
 	const saved = page.waitForRequest(/feed\?.*sort=saved/);
 	await page.getByLabel("Ordenar por").selectOption("saved");

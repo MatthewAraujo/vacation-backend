@@ -260,7 +260,7 @@ export function Account() {
 	return (
 		<>
 			<button
-				className="account-trigger"
+				className={"account-trigger" + (session?.user ? " signed" : " outline")}
 				onClick={() => {
 					if (session?.pendingUntil) {
 						location.assign("/conta/");
@@ -272,16 +272,22 @@ export function Account() {
 					});
 				}}
 			>
-				<UserRound />
-				<span>
-					{session?.user
-						? profile
-							? "@" + profile.username
-							: "Meu perfil"
-						: session?.pendingUntil
-							? "Exclusão agendada"
-							: "Entrar"}
-				</span>
+				{session?.user ? (
+					<>
+						<span className="avatar" aria-hidden="true">
+							{(profile?.displayName || profile?.username || "?")
+								.slice(0, 1)
+								.toUpperCase()}
+						</span>
+						<span className="sr-only">
+							{profile ? "@" + profile.username : "Meu perfil"}
+						</span>
+					</>
+				) : (
+					<span>
+						{session?.pendingUntil ? "Exclusão agendada" : "Entrar"}
+					</span>
+				)}
 			</button>
 			{open && (
 				<Dialog title={title} close={close}>
