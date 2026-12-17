@@ -1,6 +1,6 @@
 # Etapa 8 · Conteúdo inicial
 
-16 de dezembro de 2026 · Código e testes prontos; o download do acervo real está pendente (o Commons limitou os pedidos). O acompanhamento está no Linear, na milestone "8 · Conteúdo inicial" do projeto Vacation · MVP.
+17 de dezembro de 2026 · Critérios atendidos. O download de 17/12 trouxe 390 fotos de 150 lugares e 111 resumos da Wikipédia, de 20 bairros. O acompanhamento está no Linear, na milestone "8 · Conteúdo inicial" do projeto Vacation · MVP.
 
 | Critério | Evidência |
 |---|---|
@@ -30,6 +30,9 @@ A demonstração (`dev.sh`) roda os dois imports se os arquivos existirem.
 
 ## Como funciona
 
+- **Uma foto, um lugar:** a foto principal de um item fica com o primeiro lugar daquele Wikidata; uma foto de categoria não entra se já for de outro lugar. Isso evita a foto do Corcovado aparecer na categoria do Teleférico, por exemplo.
+- **Contato:** o user-agent leva a URL do repositório, como pede a política da Wikimedia (decisão de Matthew em 17/12). Sem contato, o Commons respondia 429 sem parar. Os pedidos saem um a cada 1,5 s.
+
 - **Área:** bairros oficiais do Centro, de Santa Teresa e da Zona Sul (AP 2.1), lidos do OSM pelo nome. A lista está em [commons.cjs](../../../api/db/commons.cjs).
 - **Ligação:** a importação do OSM passa a guardar a etiqueta wikidata em place.wikidata ([migração 011](../../../api/db/migrations/011_wiki.sql)). Se a etiqueta sair do OSM, a ligação sai também.
 - **Download:** um pedido por vez aos servidores da Wikimedia, com o parâmetro maxlag e espera quando pedem calma. As fotos vêm já como miniatura de 1280 px do próprio Commons.
@@ -49,4 +52,5 @@ A demonstração (`dev.sh`) roda os dois imports se os arquivos existirem.
 ## Limitações conhecidas
 
 - Foto escolhida pela categoria do Commons pode mostrar um detalhe do lugar em vez da vista principal. A moderação pode ocultar o lugar, mas ainda não há como esconder uma única foto de acervo.
+- Lugares duplicados no OSM com o mesmo Wikidata (como Museu da República e Palácio do Catete) ganham fotos diferentes da mesma categoria e aparecem como dois marcadores. A moderação pode uni-los (etapa 7).
 - O resumo e as fotos ficam como estavam no download. Para atualizar, rode de novo archive:fetch e archive:import.

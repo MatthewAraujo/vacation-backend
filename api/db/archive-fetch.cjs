@@ -12,10 +12,12 @@ const {
 } = require("node:fs");
 const { join } = require("node:path");
 const { parse } = require("./osm.cjs");
-const { areaQuery, inArea, choose, summary } = require("./commons.cjs");
+const { areaQuery, inArea, assign, summary } = require("./commons.cjs");
 
 const dir = join(__dirname, "archive", "commons");
-const agent = "vacation-places-import/1.0";
+// Política da Wikimedia: o user-agent identifica o projeto e traz um contato.
+const agent =
+	"vacation-places-import/1.0 (https://github.com/MatthewAraujo/vacation-backend)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Servidores públicos: um pedido por vez, e espera crescente quando pedem calma.
@@ -174,9 +176,20 @@ const chunks = (list, n) =>
 		places: [],
 	};
 	let downloaded = 0;
+	const assigned = assign(
+		chosen.map((p) => {
+			const image = items.get(p.wikidata)?.image;
+			return {
+				osmId: p.osmId,
+				main: image ? `File:${image}`.replace(/_/g, " ") : null,
+				titles: candidates.get(p.osmId) ?? [],
+			};
+		}),
+		info,
+	);
 	for (const p of chosen) {
 		const item = items.get(p.wikidata);
-		const photos = choose(candidates.get(p.osmId) ?? [], info);
+		const photos = assigned.get(p.osmId) ?? [];
 		const article = item?.article && wiki.get(item.article);
 		if (!photos.length && !article) continue;
 		for (const photo of photos) {

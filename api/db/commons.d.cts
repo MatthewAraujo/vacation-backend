@@ -36,6 +36,10 @@ export declare function choose(
 	candidates: string[],
 	info: Map<string, Info>,
 ): ArchivePhoto[];
+export declare function assign(
+	places: { osmId: string; main: string | null; titles: string[] }[],
+	info: Map<string, Info>,
+): Map<string, ArchivePhoto[]>;
 export declare function summary(extract: string | undefined): string | null;
 export declare function importArchive(
 	client: ClientBase,

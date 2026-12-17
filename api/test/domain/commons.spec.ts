@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	assign,
 	choose,
 	credit,
 	type Info,
@@ -116,6 +117,60 @@ describe("acervo do Commons", () => {
 		});
 		expect(neighborhoods).toEqual(["Centro", "Urca"]);
 		expect([...ids]).toEqual(["node/1", "way/2"]);
+	});
+
+	it("cada foto fica em um lugar só", () => {
+		const ok: Info = {
+			mime: "image/jpeg",
+			width: 4000,
+			thumburl: "https://upload.wikimedia.org/x.jpg",
+			descriptionurl: "https://commons.wikimedia.org/wiki/File:x.jpg",
+			extmetadata: meta("CC BY-SA 4.0"),
+		};
+		const info = new Map<string, Info>(
+			[
+				"File:Museu.jpg",
+				"File:Fachada.jpg",
+				"File:Cristo.jpg",
+				"File:Bonde.jpg",
+			].map((t) => [t, ok]),
+		);
+		const titles = (r: Map<string, { title: string }[]>, id: string) =>
+			r.get(id)?.map((p) => p.title);
+		const result = assign(
+			[
+				// Mesmo item do Wikidata duplicado no OSM: só o primeiro fica com as fotos.
+				{
+					osmId: "node/1",
+					main: "File:Museu.jpg",
+					titles: ["File:Museu.jpg", "File:Fachada.jpg"],
+				},
+				{
+					osmId: "way/1",
+					main: "File:Museu.jpg",
+					titles: ["File:Museu.jpg", "File:Fachada.jpg"],
+				},
+				// A categoria do bondinho traz a foto principal do Cristo, que fica com o Cristo.
+				{
+					osmId: "node/2",
+					main: null,
+					titles: ["File:Cristo.jpg", "File:Bonde.jpg"],
+				},
+				{
+					osmId: "node/3",
+					main: "File:Cristo.jpg",
+					titles: ["File:Cristo.jpg"],
+				},
+			],
+			info,
+		);
+		expect(titles(result, "node/1")).toEqual([
+			"File:Museu.jpg",
+			"File:Fachada.jpg",
+		]);
+		expect(titles(result, "way/1")).toEqual([]);
+		expect(titles(result, "node/2")).toEqual(["File:Bonde.jpg"]);
+		expect(titles(result, "node/3")).toEqual(["File:Cristo.jpg"]);
 	});
 
 	it("nenhum arquivo de banco fora da semente de teste cria perfil", () => {

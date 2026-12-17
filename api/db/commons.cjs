@@ -107,6 +107,26 @@ function choose(candidates, info) {
 	}
 	return chosen;
 }
+// Cada foto fica em um lugar só. A principal (P18) é do primeiro lugar com aquele item;
+// uma foto de categoria não entra se já for de outro lugar. Evita o mesmo lugar
+// duplicado no OSM com as mesmas fotos e a foto de um lugar na categoria de outro.
+// places: [{ osmId, main, titles }] na ordem; devolve Map osmId → fotos escolhidas.
+function assign(places, info) {
+	const owner = new Map();
+	for (const p of places)
+		if (p.main && !owner.has(p.main)) owner.set(p.main, p.osmId);
+	const used = new Set();
+	const result = new Map();
+	for (const p of places) {
+		const free = p.titles.filter(
+			(t) => !used.has(t) && (owner.get(t) ?? p.osmId) === p.osmId,
+		);
+		const photos = choose(free, info);
+		for (const photo of photos) used.add(photo.title);
+		result.set(p.osmId, photos);
+	}
+	return result;
+}
 // Primeiro parágrafo do artigo, cortado numa frase se passar de 1500 caracteres.
 function summary(extract) {
 	const first = String(extract ?? "")
@@ -194,6 +214,7 @@ module.exports = {
 	license,
 	credit,
 	choose,
+	assign,
 	summary,
 	importArchive,
 };
